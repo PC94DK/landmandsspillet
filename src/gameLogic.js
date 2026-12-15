@@ -1,3 +1,5 @@
+import { PROPERTIES } from './boardData';
+
 export const PLAYER_CONFIG = [
   { id: '0', defaultName: 'Spiller 1', colorName: 'Rød', color: '#e84118' },
   { id: '1', defaultName: 'Spiller 2', colorName: 'Blå', color: '#0097e6' },
@@ -28,22 +30,30 @@ export const Landmandsspillet = {
         year: 1,
         finishedYear: false,
         markersLeft: 4,
+        homesteadId: null, // Det valgte husmandssted
+        startingCrops: [], // De 3 forskellige startafgrøder
       };
     }
 
     return {
       players,
+      phase: 'setup', // 'setup' -> 'playing'
+      setupStep: 'homestead', // 'homestead' (vælg gård) eller 'crops' (vælg 3 afgrøder)
+      ownedProperties: {}, // { hm1: '0', ... }
+      fieldCrops: {}, // { 'hm1-0': 'hvede', 'hm1-1': 'byg', ... }
       lastDice: null,
       lastCropDice: null,
       extraRoll: false,
       firstFinisherId: null,
       allFinished: false,
-      log: [`Spillet er startet! ${players['0'].name} begynder på START.`],
+      log: [`Opstart: ${players['0'].name} skal vælge et gratis husmandssted på kortet.`],
     };
   },
 
   turn: {
     onBegin: ({ G, ctx, events }) => {
+      if (G.phase === 'setup') return;
+
       const player = G.players[ctx.currentPlayer];
       const allDone = Object.values(G.players).every((p) => p.finishedYear);
 
@@ -56,7 +66,6 @@ export const Landmandsspillet = {
   },
 
   moves: {
-    // Gør det muligt for online-spillere at opdatere deres navn, når de joiner
     setPlayerName: ({ G }, playerId, newName) => {
       const player = G.players[playerId];
       const cfg = PLAYER_CONFIG[Number(playerId)];
@@ -66,7 +75,66 @@ export const Landmandsspillet = {
       }
     },
 
+    // TRIN 1 I OPSTART: Vælg et ledigt Husmandssted gratis (+ 3 marker)
+    chooseStartingHomestead: ({ G, ctx }, propId) => {
+      if (G.phase !== 'setup' || G.setupStep !== 'homestead') return;
+
+      const prop = PROPERTIES.find((p) => p.id === propId);
+      if (!prop || prop.category !== 'husmandssted') return;
+      if (G.ownedProperties[propId]) return; // Allerede taget af en anden spiller
+
+      const player = G.players[ctx.currentPlayer];
+      G.ownedProperties[propId] = player.id;
+      player.homesteadId = propId;
+      player.markersLeft -= 1; // Bruger 1 markeringsbrik på sin bopæl
+
+      G.setupStep = 'crops';
+      G.log.unshift(`🏡 ${player.name} valgte et husmandssted (+ 3 marker). Vælg nu 3 forskellige afgrøder!`);
+      if (G.log.length > 7) G.log.pop();
+    },
+
+    // TRIN 2 I OPSTART: Vælg 3 forskellige afgrøder til de 3 marker
+    chooseStartingCrop: ({ G, ctx, events }, cropId) => {
+      if (G.phase !== 'setup' || G.setupStep !== 'crops') return;
+
+      const player = G.players[ctx.currentPlayer];
+      if (!player.homesteadId) return;
+      if (player.startingCrops.includes(cropId)) return; // Skal være 3 forskellige
+
+      const fieldIndex = player.startingCrops.length; // 0, 1 eller 2
+      const fieldKey = `${player.homesteadId}-${fieldIndex}`;
+
+      player.startingCrops.push(cropId);
+      G.fieldCrops[fieldKey] = cropId;
+
+      if (player.startingCrops.length < 3) {
+        const left = 3 - player.startingCrops.length;
+        G.log.unshift(`🌾 ${player.name} lagde ${cropId} på mark #${fieldIndex + 1} (${left} tilbage).`);
+      } else {
+        // Spilleren er færdig med sin opstart!
+        const allPlayersReady = Object.values(G.players).every(
+          (p) => p.homesteadId && p.startingCrops.length === 3
+        );
+
+        if (allPlayersReady) {
+          G.phase = 'playing';
+          G.setupStep = null;
+          G.log.unshift(`🎲 Alle er klar! Spillet starter – ${G.players['0'].name} må slå med terningen!`);
+          events.endTurn({ next: '0' });
+        } else {
+          G.setupStep = 'homestead';
+          const nextId = String((Number(ctx.currentPlayer) + 1) % ctx.numPlayers);
+          G.log.unshift(`✅ ${player.name} er klar! Nu skal ${G.players[nextId].name} vælge husmandssted.`);
+          events.endTurn();
+        }
+      }
+
+      if (G.log.length > 7) G.log.pop();
+    },
+
     rollAndMove: ({ G, ctx, random, events }) => {
+      if (G.phase !== 'playing') return;
+
       const player = G.players[ctx.currentPlayer];
       if (player.finishedYear || G.allFinished) return;
 
@@ -129,6 +197,8 @@ export const Landmandsspillet = {
     },
 
     rollCropDice: ({ G, ctx, random }) => {
+      if (G.phase !== 'playing') return;
+
       const player = G.players[ctx.currentPlayer];
       const faces = '1,1,2,2,3,3'.split(',').map(Number);
       const cropRoll = faces[random.Die(6) - 1];

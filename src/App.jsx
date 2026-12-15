@@ -16,7 +16,6 @@ const OTHER_DAYS = CALENDAR_DAYS.filter((d) => d.quarter !== 'q3');
 const OTHER_MONTHS = MONTH_BANDS.filter((m) => m.quarter !== 'q3');
 
 function GameBoard({ G, ctx, moves, playerID, onBackToLobby, myCustomName }) {
-  // Opdater spillerens navn i online-tilstand når de forbinder
   useEffect(() => {
     if (playerID && myCustomName && G.players[playerID]?.shortName !== myCustomName) {
       moves.setPlayerName(playerID, myCustomName);
@@ -34,6 +33,9 @@ function GameBoard({ G, ctx, moves, playerID, onBackToLobby, myCustomName }) {
   const isAnimating = Object.values(G.players).some(
     (p) => (visualPos[p.id] ?? p.position) !== p.position
   );
+
+  const isMyTurn =
+    playerID === null || playerID === undefined || playerID === ctx.currentPlayer;
 
   useEffect(() => {
     if (!isAnimating) return;
@@ -66,7 +68,7 @@ function GameBoard({ G, ctx, moves, playerID, onBackToLobby, myCustomName }) {
 
   return (
     <div className="board-wrapper">
-      <CardDecks />
+      <CardDecks G={G} ctx={ctx} moves={moves} isMyTurn={isMyTurn} />
 
       <div className="alga-board">
         <div className="corner corner-bottom-left q4-bg">
@@ -165,7 +167,7 @@ function GameBoard({ G, ctx, moves, playerID, onBackToLobby, myCustomName }) {
           );
         })}
 
-        <InlandMap />
+        <InlandMap G={G} ctx={ctx} moves={moves} isMyTurn={isMyTurn} />
       </div>
 
       <SidePanel
@@ -186,14 +188,13 @@ function App() {
   const GameClient = useMemo(() => {
     if (!gameConfig) return null;
 
-    // Opret game-objekt med de valgte spillernavne til lokalt spil
     const configuredGame = {
       ...Landmandsspillet,
       setup: (context) =>
         Landmandsspillet.setup(context, { playerNames: gameConfig.playerNames }),
     };
 
-       if (gameConfig.mode === 'online') {
+    if (gameConfig.mode === 'online') {
       const serverUrl =
         import.meta.env.VITE_SERVER_URL || `http://${window.location.hostname}:8000`;
       return Client({
@@ -210,7 +211,6 @@ function App() {
         debug: false,
       });
     }
-
 
     return Client({
       game: configuredGame,

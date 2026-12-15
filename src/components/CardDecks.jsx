@@ -14,7 +14,11 @@ export const CROP_TYPES = [
   { id: 'kartofler', label: 'Kartofler', icon: '🥔', colorClass: 'crop-kartofler' },
 ];
 
-export function CardDecks() {
+export function CardDecks({ G, ctx, moves, isMyTurn }) {
+  const currentPlayer = G?.players?.[ctx?.currentPlayer];
+  const isChoosingCrops =
+    isMyTurn && G?.phase === 'setup' && G?.setupStep === 'crops';
+
   return (
     <aside className="left-column">
       {/* BOKS 1: De 4 kvartalsbunker */}
@@ -34,20 +38,41 @@ export function CardDecks() {
         </div>
       </div>
 
-      {/* BOKS 2 (I MIDTEN): De 6 afgrødebunker (runde brikker) */}
-      <div className="decks-group crops-group">
-        <span className="decks-heading">Afgrøder</span>
+      {/* BOKS 2 (I MIDTEN): De 6 afgrødebunker */}
+      <div className={`decks-group crops-group ${isChoosingCrops ? 'highlight-crops-box' : ''}`}>
+        <span className="decks-heading">
+          {isChoosingCrops
+            ? `Vælg afgrøde (${currentPlayer.startingCrops.length}/3)`
+            : 'Afgrøder'}
+        </span>
         <div className="crops-grid">
-          {CROP_TYPES.map((crop) => (
-            <div
-              key={crop.id}
-              className={`crop-token-stack ${crop.colorClass}`}
-              title={`Bunke: ${crop.label}`}
-            >
-              <span className="crop-icon">{crop.icon}</span>
-              <span className="crop-name">{crop.label}</span>
-            </div>
-          ))}
+          {CROP_TYPES.map((crop) => {
+            const alreadyChosen =
+              isChoosingCrops && currentPlayer?.startingCrops?.includes(crop.id);
+            const canClick = isChoosingCrops && !alreadyChosen;
+
+            return (
+              <div
+                key={crop.id}
+                onClick={() => {
+                  if (canClick) {
+                    moves.chooseStartingCrop(crop.id);
+                  }
+                }}
+                className={`crop-token-stack ${crop.colorClass} ${canClick ? 'selectable-crop' : ''} ${alreadyChosen ? 'used-crop' : ''}`}
+                title={
+                  alreadyChosen
+                    ? 'Du har allerede valgt denne afgrøde'
+                    : canClick
+                    ? `Klik for at lægge ${crop.label} på din mark`
+                    : `Bunke: ${crop.label}`
+                }
+              >
+                <span className="crop-icon">{crop.icon}</span>
+                <span className="crop-name">{crop.label}</span>
+              </div>
+            );
+          })}
         </div>
       </div>
 

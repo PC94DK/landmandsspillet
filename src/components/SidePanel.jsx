@@ -4,8 +4,8 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
   const currentPlayer = G.players[ctx.currentPlayer];
   const playerList = Object.values(G.players);
 
-  // I online-spil må man kun slå, når det er ens egen tur
-  const isMyTurn = playerID === null || playerID === undefined || playerID === ctx.currentPlayer;
+  const isMyTurn =
+    playerID === null || playerID === undefined || playerID === ctx.currentPlayer;
 
   const formatPos = (pos) => {
     if (pos === 0) return 'På START';
@@ -39,6 +39,20 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
             >
               🌱 Start næste år (Ryk til START)
             </button>
+          </div>
+        ) : G.phase === 'setup' ? (
+          <div className="turn-card" style={{ borderLeftColor: currentPlayer.color }}>
+            <span className="turn-label">
+              {G.setupStep === 'homestead'
+                ? '🏡 OPSTART (TRIN 1 AF 2):'
+                : `🌾 OPSTART (TRIN 2 AF 2 – ${currentPlayer.startingCrops.length}/3):`}
+            </span>
+            <strong className="turn-player">{currentPlayer.name}</strong>
+            <span className="setup-instruction">
+              {G.setupStep === 'homestead'
+                ? 'Klik på et ledigt husmandssted på kortet'
+                : 'Klik på 3 forskellige afgrøder til venstre'}
+            </span>
           </div>
         ) : (
           <div className="turn-card" style={{ borderLeftColor: currentPlayer.color }}>
@@ -121,13 +135,13 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
             variant="white"
             value={G.lastDice}
             onRoll={() => moves.rollAndMove()}
-            disabled={isAnimating || !isMyTurn}
+            disabled={isAnimating || !isMyTurn || G.phase === 'setup'}
           />
           <Dice3D
             variant="green"
             value={G.lastCropDice}
             onRoll={() => moves.rollCropDice()}
-            disabled={isAnimating || !isMyTurn}
+            disabled={isAnimating || !isMyTurn || G.phase === 'setup'}
           />
         </div>
       )}

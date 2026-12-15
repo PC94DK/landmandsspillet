@@ -1,4 +1,5 @@
 import { PROPERTIES, FORESTS } from '../boardData';
+import { CROP_TYPES } from './CardDecks';
 
 function BuildingIllustration({ category }) {
   if (category === 'husmandssted') {
@@ -62,7 +63,10 @@ function BuildingIllustration({ category }) {
     </svg>
   );
 }
-export function InlandMap() {
+export function InlandMap({ G, ctx, moves, isMyTurn }) {
+  const isSelectingHomestead =
+    isMyTurn && G?.phase === 'setup' && G?.setupStep === 'homestead';
+
   return (
     <div className="inland-map">
       <svg className="landscape-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none">
@@ -249,7 +253,6 @@ export function InlandMap() {
           </g>
         </g>
       </svg>
-
       {FORESTS.map((forest) => (
         <div key={forest.id} className="map-forest" style={{ left: `${forest.x}%`, top: `${forest.y}%` }}>
           <svg className="forest-svg" viewBox="0 0 90 48">
@@ -263,24 +266,98 @@ export function InlandMap() {
         </div>
       ))}
 
-      {PROPERTIES.map((prop) => (
-        <div key={prop.id} className="property-cluster" style={{ left: `${prop.x}%`, top: `${prop.y}%` }}>
-          {prop.fields.map((field, idx) => (
+      {PROPERTIES.map((prop) => {
+        const ownerId = G?.ownedProperties?.[prop.id];
+        const owner = ownerId !== undefined ? G.players[ownerId] : null;
+        const canSelectAsHomestead =
+          isSelectingHomestead && prop.category === 'husmandssted' && !owner;
+
+        return (
+          <div key={prop.id} className="property-cluster" style={{ left: `${prop.x}%`, top: `${prop.y}%` }}>
+            {prop.fields.map((field, idx) => {
+              const fieldKey = `${prop.id}-${idx}`;
+              const cropId = G?.fieldCrops?.[fieldKey];
+              const cropObj = cropId ? CROP_TYPES.find((c) => c.id === cropId) : null;
+
+              return (
+                <div
+                  key={idx}
+                  className={`organic-field soil-${field.soil}`}
+                  style={{
+                    transform: `translate(${field.dx}px, ${field.dy}px) rotate(${field.rot}deg)`,
+                    borderColor: owner ? owner.color : undefined,
+                    borderWidth: owner ? '2.5px' : undefined,
+                  }}
+                >
+                  <span style={{ transform: `rotate(${-field.rot}deg)` }}>
+                    {field.value.toLocaleString()}
+                  </span>
+
+                  {cropObj && (
+                    <div
+                      className={`placed-crop-chip ${cropObj.colorClass}`}
+                      style={{ transform: `rotate(${-field.rot}deg)` }}
+                      title={`Afgrøde: ${cropObj.label}`}
+                    >
+                      {cropObj.icon}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
             <div
-              key={idx}
-              className={`organic-field soil-${field.soil}`}
-              style={{ transform: `translate(${field.dx}px, ${field.dy}px) rotate(${field.rot}deg)` }}
+              onClick={() => {
+                if (canSelectAsHomestead) {
+                  moves.chooseStartingHomestead(prop.id);
+                }
+              }}
+              className={`building-anchor cat-${prop.category} ${canSelectAsHomestead ? 'selectable-homestead' : ''}`}
+              title={
+                canSelectAsHomestead
+                  ? 'Klik for at vælge dette husmandssted som din bopæl!'
+                  : owner
+                    ? `Ejes af ${owner.name}`
+                    : prop.name
+              }
             >
-              <span style={{ transform: `rotate(${-field.rot}deg)` }}>{field.value.toLocaleString()}</span>
+
+
+
+              {prop.labelAbove && (
+                <span className="building-label label-top">
+                  {owner && (
+                    <span
+                      className="inline-owner-marker"
+                      style={{ backgroundColor: owner.color }}
+                      title={`Bopæl for ${owner.name}`}
+                    />
+                  )}
+                  {prop.name}
+                </span>
+              )}
+
+              <BuildingIllustration category={prop.category} />
+
+              {!prop.labelAbove && (
+                <span className="building-label">
+                  {owner && (
+                    <span
+                      className="inline-owner-marker"
+                      style={{ backgroundColor: owner.color }}
+                      title={`Bopæl for ${owner.name}`}
+                    />
+                  )}
+                  {prop.name}
+                </span>
+              )}
+
+
+
             </div>
-          ))}
-          <div onClick={() => {}} className={`building-anchor cat-${prop.category}`}>
-            {prop.labelAbove && <span className="building-label label-top">{prop.name}</span>}
-            <BuildingIllustration category={prop.category} />
-            {!prop.labelAbove && <span className="building-label">{prop.name}</span>}
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

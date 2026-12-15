@@ -249,7 +249,10 @@ transform: scale(min(calc(100vh / 860px), calc(100vw / 1440px), 1));
 }
 
 .building-label {
-  background-color: rgba(255, 255, 255, 0.92);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background-color: rgba(255, 255, 255, 0.94);
   color: #1e272e;
   font-size: 7px;
   font-weight: 900;
@@ -261,6 +264,15 @@ transform: scale(min(calc(100vh / 860px), calc(100vw / 1440px), 1));
   white-space: nowrap;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
+
+.inline-owner-marker {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid #1e272e;
+  flex-shrink: 0;
+}
+
 
 .label-top {
   margin-top: 0;
@@ -1083,5 +1095,84 @@ transform: scale(min(calc(100vh / 860px), calc(100vw / 1440px), 1));
   padding: 8px;
   border-radius: 4px;
   line-height: 1.4;
+}
+
+/* =========================================================
+   OPSTART: VALG AF HUSMANDSSTED, EJER-BRIK & AFGRØDER PÅ MARK
+   ========================================================= */
+.setup-instruction {
+  font-size: 11px;
+  color: #fbc531;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+/* Pulserende ring om ledige husmandssteder i opstarten */
+.selectable-homestead {
+  animation: pulseHomestead 1.2s infinite ease-in-out;
+  border-radius: 10px;
+  padding: 2px;
+}
+
+@keyframes pulseHomestead {
+  0%, 100% {
+    filter: drop-shadow(0 0 4px #fbc531);
+    transform: scale(1);
+  }
+  50% {
+    filter: drop-shadow(0 0 12px #fbc531);
+    transform: scale(1.12);
+  }
+}
+
+/* Farvet markeringsbrik på ejerens hus */
+.property-owner-marker {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.85);
+  z-index: 10;
+}
+
+/* Afgrødebrik lagt ud på en mark */
+.placed-crop-chip {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+  font-size: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+  z-index: 9;
+}
+
+/* Fremhævet afgrødeboks i venstre side under valg af 3 startafgrøder */
+.highlight-crops-box {
+  border-color: #fbc531;
+  box-shadow: 0 0 18px rgba(251, 197, 49, 0.45);
+}
+
+.selectable-crop {
+  animation: pulseCrop 1.2s infinite ease-in-out;
+}
+
+@keyframes pulseCrop {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+.used-crop {
+  opacity: 0.3;
+  cursor: not-allowed;
+  filter: grayscale(0.7);
 }
 
