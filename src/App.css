@@ -14,7 +14,6 @@
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
-/* Symmetrisk 31 rækker x 32 kolonner gitter */
 .alga-board {
   display: grid;
   grid-template-columns: 22px 26px 46px repeat(27, 26px) 26px 22px;
@@ -26,13 +25,11 @@
   user-select: none;
 }
 
-/* Kvartalsfarver */
-.q1-bg { background-color: #4a69bd; color: white; }      /* Blå - 1. kvartal */
-.q2-bg { background-color: #6ab04c; color: white; }      /* Grøn - 2. kvartal */
-.q3-bg { background-color: #f6b93b; color: #1e272e; }    /* Gul - 3. kvartal */
-.q4-bg { background-color: #e55039; color: white; }      /* Orange/Rød - 4. kvartal */
+.q1-bg { background-color: #4a69bd; color: white; }
+.q2-bg { background-color: #6ab04c; color: white; }
+.q3-bg { background-color: #f6b93b; color: #1e272e; }
+.q4-bg { background-color: #e55039; color: white; }
 
-/* Hjørner (alle 4 hjørner har præcis samme kvadratiske størrelse: 48x48px) */
 .corner {
   display: flex;
   flex-direction: column;
@@ -45,27 +42,11 @@
   border: 1px solid rgba(0, 0, 0, 0.35);
 }
 
-.corner-bottom-left {
-  grid-row: 30 / 32;
-  grid-column: 1 / 3;
-}
+.corner-bottom-left { grid-row: 30 / 32; grid-column: 1 / 3; }
+.corner-bottom-right { grid-row: 30 / 32; grid-column: 31 / 33; }
+.corner-top-right { grid-row: 1 / 3; grid-column: 31 / 33; }
+.corner-top-left { grid-row: 1 / 3; grid-column: 1 / 3; }
 
-.corner-bottom-right {
-  grid-row: 30 / 32;
-  grid-column: 31 / 33;
-}
-
-.corner-top-right {
-  grid-row: 1 / 3;
-  grid-column: 31 / 33;
-}
-
-.corner-top-left {
-  grid-row: 1 / 3;
-  grid-column: 1 / 3;
-}
-
-/* Øverste kvartal-bjælke (fordeler de 27 dage og 3 måneder jævnt mellem de to øverste hjørner) */
 .top-quarter-bar {
   grid-row: 1 / 3;
   grid-column: 3 / 31;
@@ -105,15 +86,9 @@
   cursor: pointer;
 }
 
-.top-day-cell:hover {
-  filter: brightness(1.1);
-}
+.top-day-cell:hover { filter: brightness(1.1); }
+.month-divider-right { border-right: 1.5px solid #1e272e; }
 
-.month-divider-right {
-  border-right: 1.5px solid #1e272e;
-}
-
-/* Det selvstændige START-felt mellem 4. kvartal og dag 1 */
 .start-space {
   grid-row: 30 / 32;
   grid-column: 3;
@@ -129,11 +104,8 @@
   cursor: pointer;
 }
 
-.start-space:hover {
-  background-color: #ffffff;
-}
+.start-space:hover { background-color: #ffffff; }
 
-/* Månedsbåndene yderst langs de øvrige 3 sider */
 .month-band {
   display: flex;
   justify-content: center;
@@ -145,16 +117,9 @@
   overflow: hidden;
 }
 
-.side-left span {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-}
+.side-left span { writing-mode: vertical-rl; transform: rotate(180deg); }
+.side-right span { writing-mode: vertical-rl; }
 
-.side-right span {
-  writing-mode: vertical-rl;
-}
-
-/* De øvrige 81 kalenderfelter */
 .day-cell {
   display: flex;
   justify-content: center;
@@ -164,14 +129,8 @@
   cursor: pointer;
 }
 
-.day-cell:hover {
-  filter: brightness(1.15);
-}
-
-.month-divider {
-  border-left: 1.5px solid #1e272e;
-  border-top: 1.5px solid #1e272e;
-}
+.day-cell:hover { filter: brightness(1.15); }
+.month-divider { border-left: 1.5px solid #1e272e; border-top: 1.5px solid #1e272e; }
 
 .day-number {
   background-color: #f5f6fa;
@@ -186,106 +145,203 @@
   border-radius: 2px;
 }
 
-.day-number.red-day {
-  color: #e84118;
-  font-weight: 900;
-}
+.day-number.red-day { color: #e84118; font-weight: 900; }
 
-/* Midten af brættet: Landskabet */
 .inland-map {
   grid-row: 3 / 30;
   grid-column: 3 / 31;
-  background: radial-gradient(circle, #a3cb38 0%, #78e08f 60%, #58b19f 100%);
+  background-color: #689f38;
   position: relative;
-  padding: 16px;
+  overflow: hidden;
+  box-shadow: inset 0 0 25px rgba(0, 0, 0, 0.35);
+}
+
+
+.landscape-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.map-forest {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 4;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-}
-
-.properties-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  z-index: 2;
-}
-
-.property-card {
-  background-color: rgba(255, 255, 255, 0.92);
-  border-radius: 8px;
-  padding: 8px;
-  box-shadow: 0 3px 8px rgba(0,0,0,0.2);
-  cursor: pointer;
-  transition: transform 0.1s;
-  border-top: 4px solid #7f8c8d;
-}
-
-.property-card:hover {
-  transform: scale(1.03);
-}
-
-.cat-husmandssted { border-top-color: #e67e22; }
-.cat-bondegaard { border-top-color: #c0392b; }
-.cat-herregaard { border-top-color: #f1c40f; }
-.cat-slot { border-top-color: #8e44ad; background-color: #fdf2e9; }
-
-.property-header {
-  display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: #1e272e;
-  margin-bottom: 6px;
-}
-
-.property-fields {
-  display: flex;
-  gap: 4px;
-}
-
-.field-plot {
-  flex: 1;
-  background-color: #f6e58d;
-  border: 1px solid #f0932b;
-  border-radius: 4px;
-  text-align: center;
-  font-size: 10px;
-  font-weight: bold;
-  color: #535c68;
-  padding: 4px 2px;
-}
-
-.forests-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  z-index: 2;
-}
-
-.forest-badge {
-  background-color: #1b4f32;
-  color: #a3cb38;
-  border: 2px solid #2ecc71;
-  padding: 5px 10px;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: bold;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  transition: transform 0.12s ease;
 }
 
-.forest-badge:hover {
-  background-color: #21613d;
+.map-forest:hover {
+  transform: translate(-50%, -50%) scale(1.08);
+  z-index: 15;
+}
+
+.forest-svg {
+  width: 68px;
+  height: 36px;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35));
+}
+
+.forest-price-tag {
+  background-color: #145a32;
+  color: #ffffff;
+  border: 1.5px solid #2ecc71;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 10px;
+  margin-top: -6px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.property-cluster {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+}
+
+.property-cluster:hover {
+  z-index: 12;
+}
+
+.building-anchor {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.building-anchor:hover {
+  transform: scale(1.1);
+}
+
+.building-svg {
+  width: 54px;
+  height: 36px;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.4));
+}
+
+.slot-svg {
+  width: 78px;
+  height: 50px;
+}
+
+.building-label {
+  background-color: rgba(255, 255, 255, 0.92);
+  color: #1e272e;
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  margin-top: -2px;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  .label-top {
+  margin-top: 0;
+  margin-bottom: -2px;
+}
+
+}
+
+
+.organic-field {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin-left: -25px;
+  margin-top: -17px;
+  width: 50px;
+  height: 34px;
+  border-radius: 42% 58% 48% 52% / 55% 45% 55% 45%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #2c221e;
+  border: 1.5px solid rgba(78, 52, 46, 0.55);
+  box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.22), 0 2px 5px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  z-index: 2;
+  transition: filter 0.12s ease;
+}
+
+
+.organic-field:hover {
+  filter: brightness(1.1);
+  z-index: 8;
+  border-color: #1e272e;
+}
+
+.slot-field {
+  width: 66px;
+  height: 40px;
+  margin-left: -33px;
+  margin-top: -20px;
+  font-size: 9px;
+}
+
+.soil-grain {
+  background: repeating-linear-gradient(
+    -25deg,
+    #f7dc6f,
+    #f7dc6f 4px,
+    #f4d03f 4px,
+    #f4d03f 8px
+  );
+}
+
+.soil-gold {
+  background: repeating-linear-gradient(
+    20deg,
+    #f8c471,
+    #f8c471 4px,
+    #f5b041 4px,
+    #f5b041 8px
+  );
+}
+
+.soil-meadow {
+  background: repeating-linear-gradient(
+    -15deg,
+    #c5e17a,
+    #c5e17a 4px,
+    #b5d665 4px,
+    #b5d665 8px
+  );
+}
+
+.soil-plowed {
+  background: repeating-linear-gradient(
+    15deg,
+    #caa472,
+    #caa472 4px,
+    #b9905c 4px,
+    #b9905c 8px
+  );
 }
 
 .inspect-banner {
-  background-color: rgba(30, 39, 46, 0.9);
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  background-color: rgba(30, 39, 46, 0.92);
   color: white;
-  padding: 6px 12px;
+  padding: 5px 12px;
   border-radius: 6px;
-  font-size: 12px;
-  text-align: center;
-  align-self: center;
+  font-size: 11px;
+  white-space: nowrap;
 }
