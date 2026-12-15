@@ -1,31 +1,34 @@
 export const PLAYER_CONFIG = [
-  { id: '0', name: 'Spiller 1 (Rød)', color: '#e84118' },
-  { id: '1', name: 'Spiller 2 (Blå)', color: '#0097e6' },
-  { id: '2', name: 'Spiller 3 (Gul)', color: '#fbc531' },
-  { id: '3', name: 'Spiller 4 (Grøn)', color: '#44bd32' },
+  { id: '0', defaultName: 'Spiller 1', colorName: 'Rød', color: '#e84118' },
+  { id: '1', defaultName: 'Spiller 2', colorName: 'Blå', color: '#0097e6' },
+  { id: '2', defaultName: 'Spiller 3', colorName: 'Gul', color: '#fbc531' },
+  { id: '3', defaultName: 'Spiller 4', colorName: 'Grøn', color: '#44bd32' },
 ];
 
 export const Landmandsspillet = {
   name: 'landmandsspillet',
 
-  setup: ({ ctx }) => {
+  setup: ({ ctx }, setupData) => {
+    const customNames = setupData?.playerNames || [];
     const players = {};
+
     for (let i = 0; i < ctx.numPlayers; i++) {
       const id = String(i);
-      
-                players[id] = {
+      const cfg = PLAYER_CONFIG[i];
+      const chosenName = customNames[i]?.trim() || cfg.defaultName;
+
+      players[id] = {
         id,
-        name: PLAYER_CONFIG[i].name,
-        color: PLAYER_CONFIG[i].color,
-        position: 0, // 0 = START, 1..108 = kalender, 109 = 4. KVARTAL (mål)
+        name: `${chosenName} (${cfg.colorName})`,
+        shortName: chosenName,
+        color: cfg.color,
+        position: 0,
         money: 200000,
-        insurance: 200000, // Gratis startforsikring på 200.000 kr.
+        insurance: 200000,
         year: 1,
         finishedYear: false,
-        markersLeft: 4, // 4 markeringsbrikker til skove og bopæl
+        markersLeft: 4,
       };
-
-
     }
 
     return {
@@ -35,12 +38,11 @@ export const Landmandsspillet = {
       extraRoll: false,
       firstFinisherId: null,
       allFinished: false,
-      log: ['Spillet er klar! Spiller 1 starter på START.'],
+      log: [`Spillet er startet! ${players['0'].name} begynder på START.`],
     };
   },
 
   turn: {
-    // Spring automatisk spillere over, som allerede står i mål på 4. KVARTAL
     onBegin: ({ G, ctx, events }) => {
       const player = G.players[ctx.currentPlayer];
       const allDone = Object.values(G.players).every((p) => p.finishedYear);
@@ -54,6 +56,16 @@ export const Landmandsspillet = {
   },
 
   moves: {
+    // Gør det muligt for online-spillere at opdatere deres navn, når de joiner
+    setPlayerName: ({ G }, playerId, newName) => {
+      const player = G.players[playerId];
+      const cfg = PLAYER_CONFIG[Number(playerId)];
+      if (player && newName?.trim()) {
+        player.shortName = newName.trim();
+        player.name = `${newName.trim()} (${cfg.colorName})`;
+      }
+    },
+
     rollAndMove: ({ G, ctx, random, events }) => {
       const player = G.players[ctx.currentPlayer];
       if (player.finishedYear || G.allFinished) return;
@@ -62,9 +74,8 @@ export const Landmandsspillet = {
       G.lastDice = dice;
       const nextPos = player.position + dice;
 
-      // Tjek om spilleren kommer over felt 108 -> ender på 4. KVARTAL!
       if (nextPos > 108) {
-        player.position = 109; // 109 = 4. KVARTAL-hjørnet
+        player.position = 109;
         player.finishedYear = true;
         G.extraRoll = false;
 
@@ -76,7 +87,6 @@ export const Landmandsspillet = {
           G.log.unshift(`🏁 ${player.name} slog ${dice} og kom i mål på 4. KVARTAL!`);
         }
 
-        // Tjek om alle spillere nu er i mål
         if (Object.values(G.players).every((p) => p.finishedYear)) {
           G.allFinished = true;
           G.log.unshift('🎉 Alle spillere er i mål på 4. KVARTAL! Klar til nyt år.');
@@ -84,7 +94,6 @@ export const Landmandsspillet = {
           events.endTurn();
         }
       } else {
-        // Normalt ryk på kalenderbanen (1..108)
         player.position = nextPos;
 
         if (dice === 6) {
@@ -100,7 +109,6 @@ export const Landmandsspillet = {
       if (G.log.length > 7) G.log.pop();
     },
 
-        // Når alle er i mål på 4. KVARTAL, startes næste år fra START
     startNextYear: ({ G, events }) => {
       if (!G.allFinished) return;
 
@@ -120,7 +128,6 @@ export const Landmandsspillet = {
       events.endTurn({ next: '0' });
     },
 
-    // Slå med den grønne afgrødeterning (1-3)
     rollCropDice: ({ G, ctx, random }) => {
       const player = G.players[ctx.currentPlayer];
       const faces = '1,1,2,2,3,3'.split(',').map(Number);

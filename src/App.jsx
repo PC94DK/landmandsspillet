@@ -1,11 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Client } from 'boardgame.io/react';
+import { SocketIO } from 'boardgame.io/multiplayer';
 import { Landmandsspillet } from './gameLogic';
 import { generateCalendarTrack, MONTH_BANDS } from './boardData';
 import { CardDecks } from './components/CardDecks';
 import { InlandMap } from './components/InlandMap';
 import { PlayerToken } from './components/PlayerToken';
 import { SidePanel } from './components/SidePanel';
+import { StartLobby } from './components/StartLobby';
 import './App.css';
 
 const CALENDAR_DAYS = generateCalendarTrack();
@@ -13,7 +15,14 @@ const TOP_DAYS = CALENDAR_DAYS.filter((d) => d.quarter === 'q3').reverse();
 const OTHER_DAYS = CALENDAR_DAYS.filter((d) => d.quarter !== 'q3');
 const OTHER_MONTHS = MONTH_BANDS.filter((m) => m.quarter !== 'q3');
 
-function GameBoard({ G, ctx, moves }) {
+function GameBoard({ G, ctx, moves, playerID, onBackToLobby, myCustomName }) {
+  // Opdater spillerens navn i online-tilstand når de forbinder
+  useEffect(() => {
+    if (playerID && myCustomName && G.players[playerID]?.shortName !== myCustomName) {
+      moves.setPlayerName(playerID, myCustomName);
+    }
+  }, [playerID, myCustomName, G.players, moves]);
+
   const [visualPos, setVisualPos] = useState(() => {
     const initial = {};
     Object.values(G.players).forEach((p) => {
@@ -159,16 +168,74 @@ function GameBoard({ G, ctx, moves }) {
         <InlandMap />
       </div>
 
-      <SidePanel G={G} ctx={ctx} moves={moves} isAnimating={isAnimating} />
+      <SidePanel
+        G={G}
+        ctx={ctx}
+        moves={moves}
+        isAnimating={isAnimating}
+        playerID={playerID}
+        onBackToLobby={onBackToLobby}
+      />
     </div>
   );
 }
 
-const App = Client({
-  game: Landmandsspillet,
-  board: GameBoard,
-  numPlayers: 2,
-  debug: false,
-});
+function App() {
+  const [gameConfig, setGameConfig] = useState(null);
+
+  const GameClient = useMemo(() => {
+    if (!gameConfig) return null;
+
+    // Opret game-objekt med de valgte spillernavne til lokalt spil
+    const configuredGame = {
+      ...Landmandsspillet,
+      setup: (context) =>
+        Landmandsspillet.setup(context, { playerNames: gameConfig.playerNames }),
+    };
+
+       if (gameConfig.mode === 'online') {
+      const serverUrl =
+        import.meta.env.VITE_SERVER_URL || `http://${window.location.hostname}:8000`;
+      return Client({
+        game: configuredGame,
+        board: (props) => (
+          <GameBoard
+            {...props}
+            onBackToLobby={() => setGameConfig(null)}
+            myCustomName={gameConfig.myCustomName}
+          />
+        ),
+        numPlayers: gameConfig.numPlayers,
+        multiplayer: SocketIO({ server: serverUrl }),
+        debug: false,
+      });
+    }
+
+
+    return Client({
+      game: configuredGame,
+      board: (props) => (
+        <GameBoard {...props} onBackToLobby={() => setGameConfig(null)} />
+      ),
+      numPlayers: gameConfig.numPlayers,
+      debug: false,
+    });
+  }, [gameConfig]);
+
+  if (!gameConfig || !GameClient) {
+    return <StartLobby onStartGame={setGameConfig} />;
+  }
+
+  if (gameConfig.mode === 'online') {
+    return (
+      <GameClient
+        matchID={gameConfig.matchID}
+        playerID={gameConfig.playerID}
+      />
+    );
+  }
+
+  return <GameClient />;
+}
 
 export default App;

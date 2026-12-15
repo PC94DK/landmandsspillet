@@ -1,8 +1,11 @@
 import { Dice3D } from './Dice3D';
 
-export function SidePanel({ G, ctx, moves, isAnimating }) {
+export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby }) {
   const currentPlayer = G.players[ctx.currentPlayer];
   const playerList = Object.values(G.players);
+
+  // I online-spil må man kun slå, når det er ens egen tur
+  const isMyTurn = playerID === null || playerID === undefined || playerID === ctx.currentPlayer;
 
   const formatPos = (pos) => {
     if (pos === 0) return 'På START';
@@ -13,7 +16,17 @@ export function SidePanel({ G, ctx, moves, isAnimating }) {
   return (
     <div className="right-column">
       <aside className="side-panel">
-        <h2 className="panel-title">Landmandsspillet</h2>
+        <div className="panel-header-row">
+          <h2 className="panel-title">Landmandsspillet</h2>
+          <button
+            type="button"
+            className="lobby-back-btn"
+            onClick={onBackToLobby}
+            title="Tilbage til startskærmen"
+          >
+            Lobby
+          </button>
+        </div>
 
         {G.allFinished ? (
           <div className="turn-card" style={{ borderLeftColor: '#44bd32' }}>
@@ -56,7 +69,6 @@ export function SidePanel({ G, ctx, moves, isAnimating }) {
                     {formatPos(p.position)} • År {p.year}
                   </span>
 
-                  {/* De 4 markeringsbrikker i spillerens egen farve */}
                   <div
                     className="player-markers"
                     title={`${availableMarkers} af 4 markeringsbrikker tilbage`}
@@ -76,7 +88,6 @@ export function SidePanel({ G, ctx, moves, isAnimating }) {
                     })}
                   </div>
 
-                  {/* Forsikringsstatus med skjold */}
                   <div className={`player-insurance ${insuranceVal === 0 ? 'no-insurance' : ''}`}>
                     🛡️ Forsikring:{' '}
                     <span>
@@ -110,13 +121,13 @@ export function SidePanel({ G, ctx, moves, isAnimating }) {
             variant="white"
             value={G.lastDice}
             onRoll={() => moves.rollAndMove()}
-            disabled={isAnimating}
+            disabled={isAnimating || !isMyTurn}
           />
           <Dice3D
             variant="green"
             value={G.lastCropDice}
             onRoll={() => moves.rollCropDice()}
-            disabled={isAnimating}
+            disabled={isAnimating || !isMyTurn}
           />
         </div>
       )}
