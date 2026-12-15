@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Client } from 'boardgame.io/react';
 import { Landmandsspillet } from './gameLogic';
 import { generateCalendarTrack, MONTH_BANDS } from './boardData';
+import { CardDecks } from './components/CardDecks';
 import { InlandMap } from './components/InlandMap';
 import { PlayerToken } from './components/PlayerToken';
 import { SidePanel } from './components/SidePanel';
@@ -56,12 +57,18 @@ function GameBoard({ G, ctx, moves }) {
 
   return (
     <div className="board-wrapper">
+      <CardDecks />
+
       <div className="alga-board">
         <div className="corner corner-bottom-left q4-bg">
           <span>4. KVARTAL</span>
           <div className="tokens-holder">
             {finishedPlayers.map((p) => (
-              <PlayerToken key={p.id} player={p} isHopping={isAnimating && p.displayPos !== p.position} />
+              <PlayerToken
+                key={p.id}
+                player={p}
+                isHopping={isAnimating && p.displayPos !== p.position}
+              />
             ))}
           </div>
         </div>
@@ -93,10 +100,18 @@ function GameBoard({ G, ctx, moves }) {
                   key={item.day}
                   className={`top-day-cell ${item.day === 72 || item.day === 63 ? 'month-divider-right' : ''}`}
                 >
-                  <span className={`day-number ${item.isRed ? 'red-day' : ''}`}>{item.day}</span>
+                  <span
+                    className={`day-number ${item.isRed ? 'red-day' : ''} ${item.isSow ? 'sow-day' : ''}`}
+                  >
+                    {item.day}
+                  </span>
                   <div className="tokens-holder">
                     {here.map((p) => (
-                      <PlayerToken key={p.id} player={p} isHopping={isAnimating && p.displayPos !== p.position} />
+                      <PlayerToken
+                        key={p.id}
+                        player={p}
+                        isHopping={isAnimating && p.displayPos !== p.position}
+                      />
                     ))}
                   </div>
                 </div>
@@ -123,10 +138,18 @@ function GameBoard({ G, ctx, moves }) {
               className={`day-cell ${item.quarter}-bg ${item.isMonthStart ? 'month-divider' : ''}`}
               style={{ gridRow: item.row, gridColumn: item.col }}
             >
-              <span className={`day-number ${item.isRed ? 'red-day' : ''}`}>{item.day}</span>
+              <span
+                className={`day-number ${item.isRed ? 'red-day' : ''} ${item.isSow ? 'sow-day' : ''}`}
+              >
+                {item.day}
+              </span>
               <div className="tokens-holder">
                 {here.map((p) => (
-                  <PlayerToken key={p.id} player={p} isHopping={isAnimating && p.displayPos !== p.position} />
+                  <PlayerToken
+                    key={p.id}
+                    player={p}
+                    isHopping={isAnimating && p.displayPos !== p.position}
+                  />
                 ))}
               </div>
             </div>

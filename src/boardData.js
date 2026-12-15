@@ -1,8 +1,12 @@
 export const RED_DAYS = [
   7, 11, 16, 24,
-  30, 34, 41, 47, 52,
-  57, 61, 68, 74, 79,
-  84, 89, 95, 102, 106
+  30, 37, 45, 50,
+  55, 62, 67, 74, 79,
+  84, 89, 94, 98, 104, 108
+];
+
+export const SOW_DAYS = [
+  28, 33, 37, 41, 45, 53, 58, 63, 69, 75, 80, 81
 ];
 
 export function generateCalendarTrack() {
@@ -36,13 +40,14 @@ export function generateCalendarTrack() {
       month = index <= 9 ? "OKTOBER" : index <= 18 ? "NOVEMBER" : "DECEMBER";
     }
 
-    days.push({
+  days.push({
       day,
       row,
       col,
       quarter,
       month,
       isRed: RED_DAYS.includes(day),
+      isSow: SOW_DAYS.includes(day),
       isMonthStart: (day - 1) % 9 === 0,
     });
   }

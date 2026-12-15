@@ -38,23 +38,58 @@ export function SidePanel({ G, ctx, moves, isAnimating }) {
 
         <div className="players-section">
           <h3>Spillere</h3>
-          {playerList.map((p) => (
-            <div
-              key={p.id}
-              className={`player-row ${!G.allFinished && p.id === ctx.currentPlayer ? 'active-row' : ''}`}
-            >
-              <span className="dot" style={{ backgroundColor: p.color }} />
-              <div className="player-info">
-                <strong>
-                  {p.name} {G.firstFinisherId === p.id ? '🏆' : ''}
-                </strong>
-                <span>
-                  {formatPos(p.position)} • År {p.year}
-                </span>
+          {playerList.map((p) => {
+            const availableMarkers = p.markersLeft ?? 4;
+            const insuranceVal = p.insurance ?? 0;
+
+            return (
+              <div
+                key={p.id}
+                className={`player-row ${!G.allFinished && p.id === ctx.currentPlayer ? 'active-row' : ''}`}
+              >
+                <span className="dot" style={{ backgroundColor: p.color }} />
+                <div className="player-info">
+                  <strong>
+                    {p.name} {G.firstFinisherId === p.id ? '🏆' : ''}
+                  </strong>
+                  <span>
+                    {formatPos(p.position)} • År {p.year}
+                  </span>
+
+                  {/* De 4 markeringsbrikker i spillerens egen farve */}
+                  <div
+                    className="player-markers"
+                    title={`${availableMarkers} af 4 markeringsbrikker tilbage`}
+                  >
+                    {Array.from({ length: 4 }).map((_, idx) => {
+                      const isAvailable = idx < availableMarkers;
+                      return (
+                        <span
+                          key={idx}
+                          className={`marker-chip ${isAvailable ? 'available' : 'used'}`}
+                          style={{
+                            backgroundColor: isAvailable ? p.color : 'transparent',
+                            borderColor: p.color,
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  {/* Forsikringsstatus med skjold */}
+                  <div className={`player-insurance ${insuranceVal === 0 ? 'no-insurance' : ''}`}>
+                    🛡️ Forsikring:{' '}
+                    <span>
+                      {insuranceVal > 0
+                        ? `${insuranceVal.toLocaleString()} kr.`
+                        : 'Ingen forsikring'}
+                    </span>
+                  </div>
+                </div>
+                <span className="player-money">{p.money.toLocaleString()} kr.</span>
               </div>
-              <span className="player-money">{p.money.toLocaleString()} kr.</span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </aside>
 
@@ -72,11 +107,16 @@ export function SidePanel({ G, ctx, moves, isAnimating }) {
       {!G.allFinished && (
         <div className="dice-tray">
           <Dice3D
+            variant="white"
             value={G.lastDice}
             onRoll={() => moves.rollAndMove()}
             disabled={isAnimating}
-            playerColor={currentPlayer.color}
-            extraRoll={G.extraRoll}
+          />
+          <Dice3D
+            variant="green"
+            value={G.lastCropDice}
+            onRoll={() => moves.rollCropDice()}
+            disabled={isAnimating}
           />
         </div>
       )}

@@ -12,20 +12,26 @@ export const Landmandsspillet = {
     const players = {};
     for (let i = 0; i < ctx.numPlayers; i++) {
       const id = String(i);
-      players[id] = {
+      
+                players[id] = {
         id,
         name: PLAYER_CONFIG[i].name,
         color: PLAYER_CONFIG[i].color,
         position: 0, // 0 = START, 1..108 = kalender, 109 = 4. KVARTAL (mål)
         money: 200000,
+        insurance: 200000, // Gratis startforsikring på 200.000 kr.
         year: 1,
         finishedYear: false,
+        markersLeft: 4, // 4 markeringsbrikker til skove og bopæl
       };
+
+
     }
 
     return {
       players,
       lastDice: null,
+      lastCropDice: null,
       extraRoll: false,
       firstFinisherId: null,
       allFinished: false,
@@ -94,7 +100,7 @@ export const Landmandsspillet = {
       if (G.log.length > 7) G.log.pop();
     },
 
-    // Når alle er i mål på 4. KVARTAL, startes næste år fra START
+        // Når alle er i mål på 4. KVARTAL, startes næste år fra START
     startNextYear: ({ G, events }) => {
       if (!G.allFinished) return;
 
@@ -108,9 +114,21 @@ export const Landmandsspillet = {
       G.firstFinisherId = null;
       G.allFinished = false;
       G.lastDice = null;
+      G.lastCropDice = null;
       G.extraRoll = false;
       G.log.unshift(`🌱 År ${nextYear} er startet! Alle rykker til START.`);
       events.endTurn({ next: '0' });
+    },
+
+    // Slå med den grønne afgrødeterning (1-3)
+    rollCropDice: ({ G, ctx, random }) => {
+      const player = G.players[ctx.currentPlayer];
+      const faces = '1,1,2,2,3,3'.split(',').map(Number);
+      const cropRoll = faces[random.Die(6) - 1];
+
+      G.lastCropDice = cropRoll;
+      G.log.unshift(`🌱 ${player.name} slog ${cropRoll} med afgrødeterningen!`);
+      if (G.log.length > 7) G.log.pop();
     },
   },
 };
