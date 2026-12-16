@@ -274,10 +274,11 @@ export function InlandMap({ G, ctx, moves, isMyTurn }) {
 
         return (
           <div key={prop.id} className="property-cluster" style={{ left: `${prop.x}%`, top: `${prop.y}%` }}>
-            {prop.fields.map((field, idx) => {
+                        {prop.fields.map((field, idx) => {
               const fieldKey = `${prop.id}-${idx}`;
-              const cropId = G?.fieldCrops?.[fieldKey];
-              const cropObj = cropId ? CROP_TYPES.find((c) => c.id === cropId) : null;
+              const cropData = G?.fieldCrops?.[fieldKey];
+              const cropObj = cropData ? CROP_TYPES.find((c) => c.id === cropData.cropId) : null;
+              const cropCount = cropData?.count || 1;
 
               return (
                 <div
@@ -297,14 +298,16 @@ export function InlandMap({ G, ctx, moves, isMyTurn }) {
                     <div
                       className={`placed-crop-chip ${cropObj.colorClass}`}
                       style={{ transform: `rotate(${-field.rot}deg)` }}
-                      title={`Afgrøde: ${cropObj.label}`}
+                      title={`Afgrøde: ${cropCount}x ${cropObj.label}`}
                     >
-                      {cropObj.icon}
+                      <span>{cropObj.icon}</span>
+                      {cropCount > 1 && <span className="crop-stack-badge">{cropCount}x</span>}
                     </div>
                   )}
                 </div>
               );
             })}
+
 
             <div
               onClick={() => {

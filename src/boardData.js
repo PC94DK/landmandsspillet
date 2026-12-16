@@ -114,7 +114,7 @@ export const MONTH_BANDS = [
     fields: [
       { value: 30000, soil: "plowed", dx: 8, dy: 76, rot: -6 },
       { value: 30000, soil: "grain", dx: 8, dy: 40, rot: 4 },
-      { value: 20000, soil: "meadow", dx: 56, dy: 24, rot: -10 },
+      { value: 30000, soil: "meadow", dx: 56, dy: 24, rot: -10 },
     ],
   },
   {
@@ -127,7 +127,7 @@ export const MONTH_BANDS = [
     fields: [
       { value: 10000, soil: "grain", dx: -44, dy: -26, rot: 12 },
       { value: 10000, soil: "meadow", dx: 8, dy: -40, rot: -4 },
-      { value: 20000, soil: "plowed", dx: 54, dy: -20, rot: 10 },
+      { value: 10000, soil: "plowed", dx: 54, dy: -20, rot: 10 },
     ],
   },
 
@@ -154,7 +154,7 @@ export const MONTH_BANDS = [
     y: 19,
     fields: [
       { value: 100000, soil: "gold", dx: -56, dy: 16, rot: 10 },
-      { value: 200000, soil: "plowed", dx: -4, dy: 42, rot: -4 },
+      { value: 100000, soil: "plowed", dx: -4, dy: 42, rot: -4 },
       { value: 100000, soil: "grain", dx: -56, dy: 52, rot: -8 },
     ],
   },
@@ -208,7 +208,7 @@ export const MONTH_BANDS = [
     y: 68,
     fields: [
       { value: 30000, soil: "grain", dx: -52, dy: 18, rot: 10 },
-      { value: 50000, soil: "gold", dx: 0, dy: 42, rot: -3 },
+      { value: 30000, soil: "gold", dx: 0, dy: 42, rot: -3 },
       { value: 30000, soil: "meadow", dx: -52, dy: 54, rot: -8 },
     ],
   },

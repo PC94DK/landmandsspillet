@@ -1,4 +1,5 @@
 import { Dice3D } from './Dice3D';
+import { getQuarterForDay, countPlayerCrops } from '../gameLogic';
 
 export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby }) {
   const currentPlayer = G.players[ctx.currentPlayer];
@@ -12,6 +13,22 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
     if (pos === 109) return 'I mål (4. KVARTAL)';
     return `Dag ${pos}`;
   };
+
+  const canRollWhite =
+    !isAnimating && isMyTurn && G.phase === 'playing' && G.turnStep === 'roll';
+  const canRollGreen =
+    !isAnimating && isMyTurn && G.phase === 'playing' && G.turnStep === 'sow';
+
+  // Må spilleren høste lige nu? (3. kvartal, før slag, og har afgrøder på markerne)
+  const currentCropsCount = countPlayerCrops(G, currentPlayer.id);
+  const canHarvestNow =
+    !isAnimating &&
+    isMyTurn &&
+    G.phase === 'playing' &&
+    G.turnStep === 'roll' &&
+    !currentPlayer.hasHarvestedThisYear &&
+    getQuarterForDay(currentPlayer.position) === 'q3' &&
+    currentCropsCount > 0;
 
   return (
     <div className="right-column">
@@ -54,12 +71,64 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
                 : 'Klik på 3 forskellige afgrøder til venstre'}
             </span>
           </div>
+        ) : G.turnStep === 'sow' ? (
+          <div className="turn-card" style={{ borderLeftColor: '#2ecc71' }}>
+            <span className="turn-label">🌱 GRØNT SÅ-FELT (DAG {currentPlayer.position}):</span>
+            <strong className="turn-player">{currentPlayer.name}</strong>
+            <span className="setup-instruction" style={{ color: '#2ecc71' }}>
+              Slå med grøn terning eller spring over
+            </span>
+            <button
+              type="button"
+              className="skip-sow-btn"
+              disabled={!isMyTurn}
+              onClick={() => moves.finishSowAction()}
+            >
+              ⏭️ Spring såning over
+            </button>
+          </div>
+        ) : G.turnStep === 'sowAction' ? (
+          <div className="turn-card" style={{ borderLeftColor: '#2ecc71' }}>
+            <span className="turn-label">🌱 SÅNING ({G.sowPointsAvailable} AFGRØDE(R) TILBAGE):</span>
+            <strong className="turn-player">{currentPlayer.name}</strong>
+            <span className="setup-instruction" style={{ color: '#2ecc71' }}>
+              Klik på en gyldig afgrøde til venstre
+            </span>
+            {G.sowPointsAvailable === G.lastCropDice && (
+              <button
+                type="button"
+                className="skip-sow-btn"
+                disabled={!isMyTurn}
+                onClick={() => moves.finishSowAction()}
+              >
+                ⏭️ Spring såning over
+              </button>
+            )}
+          </div>
+        ) : G.turnStep === 'card' ? (
+          <div className="turn-card" style={{ borderLeftColor: '#e84118' }}>
+            <span className="turn-label">🟥 RØDT FELT (DAG {currentPlayer.position}):</span>
+            <strong className="turn-player">{currentPlayer.name}</strong>
+            <span className="setup-instruction" style={{ color: '#ff7979' }}>
+              Klik på den lysende kvartalsbunke til venstre!
+            </span>
+          </div>
         ) : (
           <div className="turn-card" style={{ borderLeftColor: currentPlayer.color }}>
             <span className="turn-label">
               {G.extraRoll ? '🔥 EKSTRA SLAG (SLOG 6):' : 'DET ER TUR TIL:'}
             </span>
             <strong className="turn-player">{currentPlayer.name}</strong>
+
+            {canHarvestNow && (
+              <button
+                type="button"
+                className="harvest-btn"
+                onClick={() => moves.harvestCrops()}
+              >
+                🌾 Jeg vil høste ({currentCropsCount}x = {(currentCropsCount * 25000).toLocaleString()} kr.)
+              </button>
+            )}
           </div>
         )}
 
@@ -80,7 +149,7 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
                     {p.name} {G.firstFinisherId === p.id ? '🏆' : ''}
                   </strong>
                   <span>
-                    {formatPos(p.position)} • År {p.year}
+                    {formatPos(p.position)} • År {p.year} {p.hasHarvestedThisYear ? '• Høstet ✓' : ''}
                   </span>
 
                   <div
@@ -135,13 +204,13 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
             variant="white"
             value={G.lastDice}
             onRoll={() => moves.rollAndMove()}
-            disabled={isAnimating || !isMyTurn || G.phase === 'setup'}
+            disabled={!canRollWhite}
           />
           <Dice3D
             variant="green"
             value={G.lastCropDice}
             onRoll={() => moves.rollCropDice()}
-            disabled={isAnimating || !isMyTurn || G.phase === 'setup'}
+            disabled={!canRollGreen}
           />
         </div>
       )}

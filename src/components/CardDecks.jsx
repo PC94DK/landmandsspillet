@@ -1,3 +1,5 @@
+import { findTargetFieldForSow } from '../gameLogic';
+
 const QUARTER_DECKS = [
   { id: 'q1', label: '1. KVARTAL', colorClass: 'deck-q1' },
   { id: 'q2', label: '2. KVARTAL', colorClass: 'deck-q2' },
@@ -16,57 +18,100 @@ export const CROP_TYPES = [
 
 export function CardDecks({ G, ctx, moves, isMyTurn }) {
   const currentPlayer = G?.players?.[ctx?.currentPlayer];
-  const isChoosingCrops =
+  const isChoosingStartCrops =
     isMyTurn && G?.phase === 'setup' && G?.setupStep === 'crops';
+  const isBuyingSowCrops =
+    isMyTurn && G?.phase === 'playing' && G?.turnStep === 'sowAction' && G?.sowPointsAvailable > 0;
+  const mustDrawCard =
+    isMyTurn && G?.phase === 'playing' && G?.turnStep === 'card';
+
+  const highlightCrops = isChoosingStartCrops || isBuyingSowCrops;
 
   return (
     <aside className="left-column">
-      {/* BOKS 1: De 4 kvartalsbunker */}
-      <div className="decks-group">
-        <span className="decks-heading">Kvartalskort</span>
+      <div className={`decks-group ${mustDrawCard ? 'highlight-crops-box' : ''}`}>
+        <span className="decks-heading">
+          {mustDrawCard ? 'Træk kvartalskort!' : 'Kvartalskort'}
+        </span>
         <div className="quarter-decks-grid">
-          {QUARTER_DECKS.map((deck) => (
-            <div key={deck.id} className={`card-stack ${deck.colorClass}`}>
-              <div className="card-top">
-                <div className="card-pattern">
-                  <span className="card-title">{deck.label}</span>
-                  <span className="card-sub">LANDMANDSSPILLET</span>
+          {QUARTER_DECKS.map((deck) => {
+            const isTargetDeck = mustDrawCard && G?.activeQuarterCard === deck.id;
+            return (
+              <div
+                key={deck.id}
+                onClick={() => {
+                  if (isTargetDeck) {
+                    moves.drawQuarterCard(deck.id);
+                  }
+                }}
+                className={`card-stack ${deck.colorClass} ${isTargetDeck ? 'selectable-deck' : ''}`}
+                title={
+                  isTargetDeck
+                    ? `Klik for at trække et kort fra ${deck.label}!`
+                    : deck.label
+                }
+              >
+                <div className="card-top">
+                  <div className="card-pattern">
+                    <span className="card-title">{deck.label}</span>
+                    <span className="card-sub">LANDMANDSSPILLET</span>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
-      {/* BOKS 2 (I MIDTEN): De 6 afgrødebunker */}
-      <div className={`decks-group crops-group ${isChoosingCrops ? 'highlight-crops-box' : ''}`}>
+      <div className={`decks-group crops-group ${highlightCrops ? 'highlight-crops-box' : ''}`}>
         <span className="decks-heading">
-          {isChoosingCrops
+          {isChoosingStartCrops
             ? `Vælg afgrøde (${currentPlayer.startingCrops.length}/3)`
+            : isBuyingSowCrops
+            ? `Køb afgrøde (${G.sowPointsAvailable} tilbage)`
             : 'Afgrøder'}
         </span>
         <div className="crops-grid">
           {CROP_TYPES.map((crop) => {
-            const alreadyChosen =
-              isChoosingCrops && currentPlayer?.startingCrops?.includes(crop.id);
-            const canClick = isChoosingCrops && !alreadyChosen;
+            // Opstartsfase: 3 forskellige gratis afgrøder
+            const alreadyChosenStart =
+              isChoosingStartCrops && currentPlayer?.startingCrops?.includes(crop.id);
+            const canClickStart = isChoosingStartCrops && !alreadyChosenStart;
+
+            // Så-fase under spillet: Tjek om spilleren har en gyldig mark og råd
+            const sowTarget = isBuyingSowCrops
+              ? findTargetFieldForSow(G, currentPlayer.id, crop.id)
+              : null;
+            const canClickSow = isBuyingSowCrops && sowTarget !== null;
+
+            const canClick = canClickStart || canClickSow;
+            const isDimmed = alreadyChosenStart || (isBuyingSowCrops && !sowTarget);
+
+            let tooltip = `Bunke: ${crop.label}`;
+            if (alreadyChosenStart) {
+              tooltip = 'Du har allerede valgt denne afgrøde i opstarten';
+            } else if (canClickStart) {
+              tooltip = `Klik for at lægge ${crop.label} gratis på din mark`;
+            } else if (canClickSow) {
+              tooltip = sowTarget.isStacking
+                ? `Klik for at stable endnu en ${crop.label} på din mark (${sowTarget.cost.toLocaleString()} kr.)`
+                : `Klik for at så ${crop.label} på din tomme mark (${sowTarget.cost.toLocaleString()} kr.)`;
+            } else if (isBuyingSowCrops) {
+              tooltip = `Kan ikke vælges (kræver enten ${crop.label} på en mark, eller en tom mark + råd)`;
+            }
 
             return (
               <div
                 key={crop.id}
                 onClick={() => {
-                  if (canClick) {
+                  if (canClickStart) {
                     moves.chooseStartingCrop(crop.id);
+                  } else if (canClickSow) {
+                    moves.buyCropDuringSow(crop.id);
                   }
                 }}
-                className={`crop-token-stack ${crop.colorClass} ${canClick ? 'selectable-crop' : ''} ${alreadyChosen ? 'used-crop' : ''}`}
-                title={
-                  alreadyChosen
-                    ? 'Du har allerede valgt denne afgrøde'
-                    : canClick
-                    ? `Klik for at lægge ${crop.label} på din mark`
-                    : `Bunke: ${crop.label}`
-                }
+                className={`crop-token-stack ${crop.colorClass} ${canClick ? 'selectable-crop' : ''} ${isDimmed ? 'used-crop' : ''}`}
+                title={tooltip}
               >
                 <span className="crop-icon">{crop.icon}</span>
                 <span className="crop-name">{crop.label}</span>
@@ -76,7 +121,6 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
         </div>
       </div>
 
-      {/* BOKS 3: Specialkort & øvrige bunker */}
       <div className="decks-group">
         <span className="decks-heading">Øvrige kort</span>
         <div className="special-decks-list">
