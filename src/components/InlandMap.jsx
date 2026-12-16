@@ -65,26 +65,65 @@ function BuildingIllustration({ category }) {
   );
 }
 
-export function InlandMap({ G, moves, isMyTurn }) {
+export function InlandMap({ G, ctx, moves, isMyTurn }) {
   const isSelectingHomestead =
     isMyTurn && G?.phase === 'setup' && G?.setupStep === 'homestead';
+
+  const currentPlayer = G?.players?.[ctx?.currentPlayer];
+  const canBuyForestPhase =
+    isMyTurn &&
+    G?.phase === 'playing' &&
+    G?.turnStep === 'roll' &&
+    !currentPlayer?.finishedYear &&
+    !G?.allFinished &&
+    (currentPlayer?.markersLeft ?? 0) > 0;
 
   return (
     <div className="inland-map">
       <LandscapeSvg />
 
-      {FORESTS.map((forest) => (
-        <div key={forest.id} className="map-forest" style={{ left: `${forest.x}%`, top: `${forest.y}%` }}>
-          <svg className="forest-svg" viewBox="0 0 90 48">
-            <circle cx="24" cy="28" r="16" fill="#1e8449" />
-            <circle cx="64" cy="28" r="16" fill="#196f3d" />
-            <circle cx="44" cy="20" r="19" fill="#239b56" />
-            <polygon points="14,34 22,12 30,34" fill="#145a32" />
-            <polygon points="58,34 66,10 74,34" fill="#145a32" />
-          </svg>
-          <span className="forest-price-tag">{forest.value.toLocaleString()}</span>
-        </div>
-      ))}
+      {FORESTS.map((forest) => {
+        const ownerId = G?.ownedForests?.[forest.id];
+        const owner = ownerId !== undefined ? G.players[ownerId] : null;
+        const canBuyThisForest =
+          canBuyForestPhase && !owner && (currentPlayer?.money ?? 0) >= forest.value;
+
+        return (
+          <div
+            key={forest.id}
+            onClick={() => canBuyThisForest && moves.buyForest(forest.id)}
+            className={`map-forest ${canBuyThisForest ? 'selectable-forest' : ''}`}
+            style={{ left: `${forest.x}%`, top: `${forest.y}%` }}
+            title={
+              owner
+                ? `Skov ejes af ${owner.name} (Værdi: ${forest.value.toLocaleString()} kr.)`
+                : canBuyThisForest
+                ? `Klik for at købe denne skov for ${forest.value.toLocaleString()} kr. (bruger 1 markeringsbrik)`
+                : `Skov – Pris: ${forest.value.toLocaleString()} kr.`
+            }
+          >
+            <svg className="forest-svg" viewBox="0 0 90 48">
+              <circle cx="24" cy="28" r="16" fill="#1e8449" />
+              <circle cx="64" cy="28" r="16" fill="#196f3d" />
+              <circle cx="44" cy="20" r="19" fill="#239b56" />
+              <polygon points="14,34 22,12 30,34" fill="#145a32" />
+              <polygon points="58,34 66,10 74,34" fill="#145a32" />
+            </svg>
+            <span
+              className="forest-price-tag"
+              style={owner ? { borderColor: owner.color } : undefined}
+            >
+              {owner && (
+                <span
+                  className="inline-owner-marker"
+                  style={{ backgroundColor: owner.color }}
+                />
+              )}
+              {forest.value.toLocaleString()}
+            </span>
+          </div>
+        );
+      })}
 
       {PROPERTIES.map((prop) => {
         const ownerId = G?.ownedProperties?.[prop.id];

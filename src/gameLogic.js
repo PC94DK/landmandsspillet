@@ -1,4 +1,4 @@
-import { PROPERTIES, RED_DAYS, SOW_DAYS } from './boardData';
+import { PROPERTIES, RED_DAYS, FORESTS, SOW_DAYS } from './boardData';
 import {
   PLAYER_CONFIG,
   QUARTER_NAMES,
@@ -65,6 +65,7 @@ export const Landmandsspillet = {
         year: 1,
         markersLeft: 4,
         homesteadId: null,
+         ownedForests: {},
         startingCrops: [],
         livestockCount: 0, // Max 2 dyrebesætningskort pr. spiller
         finishedYear: false,
@@ -199,6 +200,31 @@ export const Landmandsspillet = {
       );
       if (G.log.length > 7) G.log.pop();
     },
+
+     // KØB SKOV (Når som helst i sin tur FØR terningeslag, kræver mindst 1 ledig markeringsbrik)
+ buyForest: ({ G, ctx }, forestId) => {
+   if (G.phase !== 'playing' || G.turnStep !== 'roll') return;
+
+   const player = G.players[ctx.currentPlayer];
+   if (player.finishedYear || G.allFinished) return;
+   if ((player.markersLeft ?? 0) <= 0) return; // Ingen markeringsbrikker tilbage
+   if (G.ownedForests[forestId] !== undefined) return; // Skoven er allerede solgt
+
+   const forest = FORESTS.find((f) => f.id === forestId);
+   if (!forest) return;
+   if (player.money < forest.value) return; // Ikke råd
+
+   player.money -= forest.value;
+   player.markersLeft -= 1;
+   G.ownedForests[forestId] = player.id;
+
+   const ownedCount = Object.values(G.ownedForests).filter((id) => id === player.id).length;
+   G.log.unshift(
+     `🌲 ${player.name} købte en skov for ${forest.value.toLocaleString()} kr. (${ownedCount} skov(e) ejet).`
+   );
+   if (G.log.length > 7) G.log.pop();
+ },
+
 
 
     harvestCrops: ({ G, ctx }) => {

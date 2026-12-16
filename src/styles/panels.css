@@ -344,3 +344,89 @@
 .rate-item { display: flex; align-items: center; gap: 3px; }
 .rate-building-svg { width: 18px; height: 13px; flex-shrink: 0; }
 .rate-separator { color: #b4939334; font-size: 8px; line-height: 1; }
+
+/* =========================================================
+   BEKRÆFTELSESBOKS VED KLIK PÅ KORTBUNKE (KØB / AFVIS)
+   ========================================================= */
+.deck-confirm-popover {
+  position: absolute;
+  bottom: 12px;
+  left: 10px;
+  right: 10px;
+  background-color: #1e272e;
+  color: #f5f6fa;
+  border: 2px solid #fbc531;
+  border-radius: 8px;
+  padding: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.85);
+  z-index: 50;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.popover-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: #fbc531;
+}
+
+.popover-text {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.popover-text span {
+  font-size: 10px;
+  color: #a4b0be;
+}
+
+.popover-warn {
+  font-size: 10px;
+  color: #ff7979;
+  font-weight: 700;
+}
+
+.popover-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.popover-buy-btn {
+  background-color: #44bd32;
+  color: #ffffff;
+  border: none;
+  border-radius: 5px;
+  padding: 7px;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.popover-buy-btn:hover:not(:disabled) {
+  background-color: #4cd137;
+}
+
+.popover-buy-btn:disabled {
+  background-color: #57606f;
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.popover-cancel-btn {
+  background-color: #e84118;
+  color: #ffffff;
+  border: none;
+  border-radius: 5px;
+  padding: 7px;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.popover-cancel-btn:hover {
+  background-color: #ff5252;
+}

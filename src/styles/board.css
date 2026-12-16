@@ -194,6 +194,9 @@
 }
 
 .forest-price-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   background-color: #145a32;
   color: #ffffff;
   border: 1.5px solid #2ecc71;
@@ -204,6 +207,16 @@
   margin-top: -6px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
 }
+
+.selectable-forest {
+  animation: pulseForest 1.2s infinite ease-in-out;
+}
+
+@keyframes pulseForest {
+  0%, 100% { filter: drop-shadow(0 0 4px #2ecc71); }
+  50% { filter: drop-shadow(0 0 12px #fbc531); }
+}
+
 
 .property-cluster {
   position: absolute;

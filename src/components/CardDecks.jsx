@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { findTargetFieldForSow, getPlayerLivestockPrice } from '../gameLogic';
 
 const QUARTER_DECKS = [
@@ -17,6 +18,8 @@ export const CROP_TYPES = [
 ];
 
 export function CardDecks({ G, ctx, moves, isMyTurn }) {
+  const [showLivestockModal, setShowLivestockModal] = useState(false);
+
   const currentPlayer = G?.players?.[ctx?.currentPlayer];
   const isChoosingStartCrops =
     isMyTurn && G?.phase === 'setup' && G?.setupStep === 'crops';
@@ -25,22 +28,23 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
   const mustDrawCard =
     isMyTurn && G?.phase === 'playing' && G?.turnStep === 'card';
 
-    const livestockCount = currentPlayer?.livestockCount || 0;
-const livestockPrice = currentPlayer ? getPlayerLivestockPrice(G, currentPlayer.id) : 100000;
-const canBuyLivestock =
-  isMyTurn &&
-  G?.phase === 'playing' &&
-  G?.turnStep === 'roll' &&
-  !currentPlayer?.finishedYear &&
-  !G?.allFinished &&
-  livestockCount < 2 &&
-  currentPlayer?.money >= livestockPrice;
-
-
   const highlightCrops = isChoosingStartCrops || isBuyingSowCrops;
+
+  const isBeforeRollPhase =
+    isMyTurn &&
+    G?.phase === 'playing' &&
+    G?.turnStep === 'roll' &&
+    !currentPlayer?.finishedYear &&
+    !G?.allFinished;
+
+  const livestockCount = currentPlayer?.livestockCount || 0;
+  const livestockPrice = currentPlayer ? getPlayerLivestockPrice(G, currentPlayer.id) : 100000;
+  const canAffordAndFitLivestock =
+    isBeforeRollPhase && livestockCount < 2 && (currentPlayer?.money ?? 0) >= livestockPrice;
 
   return (
     <aside className="left-column">
+      {/* BOKS 1: De 4 kvartalsbunker */}
       <div className={`decks-group ${mustDrawCard ? 'highlight-crops-box' : ''}`}>
         <span className="decks-heading">
           {mustDrawCard ? 'Træk kvartalskort!' : 'Kvartalskort'}
@@ -51,11 +55,7 @@ const canBuyLivestock =
             return (
               <div
                 key={deck.id}
-                onClick={() => {
-                  if (isTargetDeck) {
-                    moves.drawQuarterCard(deck.id);
-                  }
-                }}
+                onClick={() => isTargetDeck && moves.drawQuarterCard(deck.id)}
                 className={`card-stack ${deck.colorClass} ${isTargetDeck ? 'selectable-deck' : ''}`}
                 title={
                   isTargetDeck
@@ -75,6 +75,7 @@ const canBuyLivestock =
         </div>
       </div>
 
+      {/* BOKS 2 (I MIDTEN): De 6 afgrødebunker */}
       <div className={`decks-group crops-group ${highlightCrops ? 'highlight-crops-box' : ''}`}>
         <span className="decks-heading">
           {isChoosingStartCrops
@@ -85,12 +86,10 @@ const canBuyLivestock =
         </span>
         <div className="crops-grid">
           {CROP_TYPES.map((crop) => {
-            // Opstartsfase: 3 forskellige gratis afgrøder
             const alreadyChosenStart =
               isChoosingStartCrops && currentPlayer?.startingCrops?.includes(crop.id);
             const canClickStart = isChoosingStartCrops && !alreadyChosenStart;
 
-            // Så-fase under spillet: Tjek om spilleren har en gyldig mark og råd
             const sowTarget = isBuyingSowCrops
               ? findTargetFieldForSow(G, currentPlayer.id, crop.id)
               : null;
@@ -116,11 +115,8 @@ const canBuyLivestock =
               <div
                 key={crop.id}
                 onClick={() => {
-                  if (canClickStart) {
-                    moves.chooseStartingCrop(crop.id);
-                  } else if (canClickSow) {
-                    moves.buyCropDuringSow(crop.id);
-                  }
+                  if (canClickStart) moves.chooseStartingCrop(crop.id);
+                  else if (canClickSow) moves.buyCropDuringSow(crop.id);
                 }}
                 className={`crop-token-stack ${crop.colorClass} ${canClick ? 'selectable-crop' : ''} ${isDimmed ? 'used-crop' : ''}`}
                 title={tooltip}
@@ -133,7 +129,8 @@ const canBuyLivestock =
         </div>
       </div>
 
-      <div className="decks-group">
+      {/* BOKS 3: Specialkort & øvrige bunker */}
+      <div className="decks-group" style={{ position: 'relative' }}>
         <span className="decks-heading">Øvrige kort</span>
         <div className="special-decks-list">
           <div className="single-card card-formand">
@@ -154,35 +151,64 @@ const canBuyLivestock =
             </div>
           </div>
 
-                 <div
-         onClick={() => canBuyLivestock && moves.buyLivestock()}
-         className={`card-stack card-dyr ${canBuyLivestock ? 'selectable-deck' : ''}`}
-         title={
-           canBuyLivestock
-             ? `Klik for at købe en dyrebesætning (${livestockPrice.toLocaleString()} kr.)`
-             : livestockCount >= 2
-             ? 'Du har allerede maksimum (2/2 dyrebesætninger)'
-             : `Dyrebesætning (${livestockPrice.toLocaleString()} kr.) – kan købes før terningeslag`
-         }
-       >
-         <div className="card-top">
-           <div className="card-pattern">
-             <span className="card-badge">🐄</span>
-             <span className="card-title">DYREBESÆTNING</span>
-             <span className="card-sub">
-               {canBuyLivestock
-                 ? `Køb (${livestockPrice.toLocaleString()} kr.)`
-                 : `${livestockPrice.toLocaleString()} kr.`}
-             </span>
-           </div>
-         </div>
-       </div>
-
+          {/* Dyrebesætning – blinker IKKE, men åbner købsboks ved klik i din tur før slag */}
+          <div
+            onClick={() => isBeforeRollPhase && setShowLivestockModal(true)}
+            className="card-stack card-dyr"
+            title={
+              isBeforeRollPhase
+                ? 'Klik for at købe dyrebesætning'
+                : 'Kan kun købes i din tur før terningeslag'
+            }
+          >
+            <div className="card-top">
+              <div className="card-pattern">
+                <span className="card-badge">🐄</span>
+                <span className="card-title">DYREBESÆTNING</span>
+                <span className="card-sub">Bunke</span>
+              </div>
+            </div>
+          </div>
         </div>
+
+        {/* Lille købs-popup til den aktive spiller */}
+        {showLivestockModal && isBeforeRollPhase && (
+          <div className="deck-confirm-popover">
+            <div className="popover-title">🐄 Køb dyrebesætning</div>
+            <p className="popover-text">
+              Pris: <strong>{livestockPrice.toLocaleString()} kr.</strong>
+              <br />
+              <span>Du har {livestockCount} / 2 kort</span>
+            </p>
+            {livestockCount >= 2 ? (
+              <p className="popover-warn">Du har allerede max (2/2)</p>
+            ) : (currentPlayer?.money ?? 0) < livestockPrice ? (
+              <p className="popover-warn">Du har ikke råd lige nu</p>
+            ) : null}
+
+            <div className="popover-actions">
+              <button
+                type="button"
+                className="popover-buy-btn"
+                disabled={!canAffordAndFitLivestock}
+                onClick={() => {
+                  moves.buyLivestock();
+                  setShowLivestockModal(false);
+                }}
+              >
+                KØB
+              </button>
+              <button
+                type="button"
+                className="popover-cancel-btn"
+                onClick={() => setShowLivestockModal(false)}
+              >
+                AFVIS
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </aside>
-
   );
-
 }
-
