@@ -252,3 +252,105 @@
   border-radius: 4px;
   line-height: 1.4;
 }
+
+/* =========================================================
+   VINDERSKÆRM & SLUTSTILLING (NÅR SLOTTET ER KØBT)
+   ========================================================= */
+.victory-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 20, 25, 0.88);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 200;
+  padding: 20px;
+}
+
+.victory-card {
+  width: 100%;
+  max-width: 580px;
+  background-color: #2f3640;
+  color: #f5f6fa;
+  border: 3px solid #fbc531;
+  border-radius: 14px;
+  padding: 26px;
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.victory-header {
+  text-align: center;
+}
+
+.victory-trophy {
+  font-size: 40px;
+}
+
+.victory-header h1 {
+  font-size: 26px;
+  color: #fbc531;
+  margin-top: 4px;
+}
+
+.victory-header p {
+  font-size: 13px;
+  color: #dcdde1;
+  margin-top: 4px;
+}
+
+.standings-table {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background-color: #1e272e;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.standings-header,
+.standings-row {
+  display: grid;
+  grid-template-columns: 46px 1.2fr 1fr 1.2fr 1.1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+
+.standings-header {
+  color: #a4b0be;
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: 9.5px;
+  border-bottom: 1px solid #353b48;
+}
+
+.standings-row {
+  background-color: #2f3640;
+}
+
+.standings-row.first-place {
+  border: 1.5px solid #fbc531;
+  background-color: rgba(251, 197, 49, 0.14);
+}
+
+.rank-badge {
+  font-weight: 900;
+  color: #fbc531;
+}
+
+.rank-player {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+}
+
+.rank-total {
+  color: #4cd137;
+  font-size: 12px;
+}

@@ -1,4 +1,5 @@
-import { PROPERTIES } from '../boardData';
+import { PROPERTIES, FORESTS } from '../boardData';
+
 
 export const PLAYER_CONFIG = [
   { id: '0', defaultName: 'Spiller 1', colorName: 'Rød', color: '#e84118' },
@@ -223,4 +224,58 @@ export function findTargetFieldForSow(G, playerId, cropId) {
   }
 
   return null;
+}
+
+// Takseringsværdier for landbrug
+export function getPropertyValuation(category) {
+  if (category === 'husmandssted') return 500000;
+  if (category === 'bondegaard') return 2000000;
+  if (category === 'herregaard') return 7500000;
+  if (category === 'slot') return 25000000;
+  return 0;
+}
+
+// Fast årlig omkostning pr. dyrebesætning ved årsskifte (hvis man IKKE opgraderer)
+export function getLivestockUpkeepCost(category) {
+  if (category === 'husmandssted') return 20000;
+  if (category === 'bondegaard') return 60000;
+  if (category === 'herregaard') return 200000;
+  return 20000;
+}
+
+// Næste opgraderingstrin for en gård
+export function getNextPropertyCategory(category) {
+  if (category === 'husmandssted') return 'bondegaard';
+  if (category === 'bondegaard') return 'herregaard';
+  if (category === 'herregaard') return 'slot';
+  return null;
+}
+
+// Beregn en spillers samlede formue til slutstillingen (kontanter + gård + skove + besætning)
+export function calculatePlayerNetWorth(G, playerId) {
+  const player = G.players[playerId];
+  if (!player) return { cash: 0, farm: 0, forests: 0, livestock: 0, total: 0 };
+
+  const cash = player.money || 0;
+  const homeProp = PROPERTIES.find((p) => p.id === player.homesteadId);
+  const farm = homeProp ? getPropertyValuation(homeProp.category) : 0;
+
+  let forests = 0;
+  Object.entries(G.ownedForests || {}).forEach(([forestId, ownerId]) => {
+    if (ownerId === playerId) {
+      const f = FORESTS.find((item) => item.id === forestId);
+      if (f) forests += f.value;
+    }
+  });
+
+  const livestockUnitVal = homeProp ? getLivestockCostForProperty(homeProp.category) : 100000;
+  const livestock = (player.livestockCount || 0) * livestockUnitVal;
+
+  return {
+    cash,
+    farm,
+    forests,
+    livestock,
+    total: cash + farm + forests + livestock,
+  };
 }

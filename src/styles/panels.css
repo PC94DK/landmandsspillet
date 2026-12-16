@@ -555,3 +555,58 @@
   flex-direction: column;
   gap: 6px;
 }
+
+/* =========================================================
+   ÅRSSKIFTE TRIN 8: INDIVIDUEL FORSIKRINGSFORNYELSE
+   ========================================================= */
+.renewal-policies-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.renewal-empty {
+  font-size: 10px;
+  color: #a4b0be;
+  font-style: italic;
+}
+
+.renewal-policy-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #2f3640;
+  padding: 5px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+  cursor: pointer;
+  border: 1px solid #57606f;
+}
+
+.renewal-policy-row.checked {
+  border-color: #1abc9c;
+}
+
+.renewal-policy-row.unchecked {
+  opacity: 0.55;
+}
+
+.renewal-policy-row span {
+  flex: 1;
+}
+
+.renewal-policy-row strong {
+  color: #fbc531;
+}
+
+.renewal-summary {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #dcdde1;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid #57606f;
+}

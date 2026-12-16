@@ -1,4 +1,4 @@
-import { PROPERTIES, RED_DAYS, FORESTS, SOW_DAYS } from './boardData';
+import { PROPERTIES, FORESTS, RED_DAYS, SOW_DAYS } from './boardData';
 import {
   PLAYER_CONFIG,
   QUARTER_NAMES,
@@ -7,6 +7,10 @@ import {
   getCropCostForProperty,
   getPlayerLivestockPrice,
   getPlayerTotalInsurance,
+  getPropertyValuation,
+  getLivestockUpkeepCost,
+  getNextPropertyCategory,
+  calculatePlayerNetWorth,
   countPlayerCrops,
   calculatePlayerHarvestDetails,
   clearPlayerCrops,
@@ -21,14 +25,15 @@ export {
   getQuarterForDay,
   getPlayerLivestockPrice,
   getPlayerTotalInsurance,
+  getPropertyValuation,
+  getNextPropertyCategory,
+  calculatePlayerNetWorth,
   countPlayerCrops,
   calculatePlayerHarvestDetails,
   findTargetFieldForSow,
   ruinCropFieldsForYear,
   removeCropTokens,
 };
-
-
 
 function completeFieldTurn(G, ctx, events) {
   const player = G.players[ctx.currentPlayer];
@@ -59,58 +64,71 @@ export const Landmandsspillet = {
       const cfg = PLAYER_CONFIG[i];
       const chosenName = customNames[i]?.trim() || cfg.defaultName;
 
-
-        players[id] = {
-     id,
-     name: `${chosenName} (${cfg.colorName})`,
-     shortName: chosenName,
-     color: cfg.color,
-     position: 0,
-     money: 200000,
-     insurance: 200000,
-     insurancePolicies: [
-       { tierId: 'ins_200', coverage: 200000, price: 10000, isFreeStarter: true },
-     ],
-     year: 1,
-     finishedYear: false,
-     hasHarvestedThisYear: false,
-     markersLeft: 4,
-     homesteadId: null,
-     startingCrops: [],
-     livestockCount: 0,
-   };
-
+      players[id] = {
+        id,
+        name: `${chosenName} (${cfg.colorName})`,
+        shortName: chosenName,
+        color: cfg.color,
+        position: 0,
+        money: 200000,
+        insurance: 200000,
+        insurancePolicies: [
+          {
+            tierId: 'ins_200',
+            coverage: 200000,
+            price: 10000,
+            isFreeStarter: true,
+            renewSelected: true,
+          },
+        ],
+        year: 1,
+        finishedYear: false,
+        hasHarvestedThisYear: false,
+        markersLeft: 4,
+        homesteadId: null,
+        startingCrops: [],
+        yearEndCropsBought: [],
+        livestockCount: 0,
+      };
     }
 
     return {
       players,
       phase: 'setup',
-      setupStep: 'homestead',
+      setupStep: 'rollOrder',
+      setupCompletedIds: [],
       turnStep: 'roll',
       pendingExtraRoll: false,
       sowPointsAvailable: 0,
       activeQuarterCard: null,
       ownedProperties: {},
+      ownedForests: {},
       fieldCrops: {},
-      ruinedFields: {}, // Marker ødelagt af frost/vejr indtil årsskiftet
-      lastDice: null,
-      lastCropDice: null,
-      extraRoll: false,
-      firstFinisherId: null,
-      allFinished: false,
-      log: [`Opstart: ${players['0'].name} skal vælge et gratis husmandssted på kortet.`],
-           insuranceStock: Object.fromEntries(
+      ruinedFields: {},
+      insuranceStock: Object.fromEntries(
         INSURANCE_TIERS.map((t) => [
           t.id,
           t.id === 'ins_200' ? Math.max(0, t.stock - ctx.numPlayers) : t.stock,
         ])
       ),
+      lastDice: null,
+      lastCropDice: null,
+      extraRoll: false,
+      firstFinisherId: null,
+      allFinished: false,
+      yearEndStep: null,
+      yearEndRolls: {},
+      yearEndContenders: Object.keys(players),
+      yearStarterId: '0',
+      yearEndCompletedIds: [],
+      winnerId: null,
+      log: [`🎲 Opstart: Slå med hvid terning om hvem der starter – ${players['0'].name} slår først!`],
     };
   },
 
   turn: {
     onBegin: ({ G, ctx, events }) => {
-      if (G.phase === 'setup') return;
+      if (G.phase === 'setup' || G.phase === 'yearEnd' || G.phase === 'gameOver') return;
 
       const player = G.players[ctx.currentPlayer];
       const allDone = Object.values(G.players).every((p) => p.finishedYear);
@@ -124,8 +142,6 @@ export const Landmandsspillet = {
       }
     },
   },
-
-
   moves: {
     setPlayerName: ({ G }, playerId, newName) => {
       const player = G.players[playerId];
@@ -134,6 +150,53 @@ export const Landmandsspillet = {
         player.shortName = newName.trim();
         player.name = `${newName.trim()} (${cfg.colorName})`;
       }
+    },
+
+    rollSetupOrder: ({ G, ctx, random, events }) => {
+      if (G.phase !== 'setup' || G.setupStep !== 'rollOrder') return;
+
+      const playerId = ctx.currentPlayer;
+      if (!G.yearEndContenders.includes(playerId)) return;
+
+      const player = G.players[playerId];
+      const dice = random.D6();
+      G.lastDice = dice;
+      G.yearEndRolls[playerId] = dice;
+
+      const idx = G.yearEndContenders.indexOf(playerId);
+      if (idx + 1 < G.yearEndContenders.length) {
+        const nextId = G.yearEndContenders[idx + 1];
+        G.log.unshift(`🎲 ${player.name} slog ${dice}. Nu skal ${G.players[nextId].name} slå.`);
+        events.endTurn({ next: nextId });
+        if (G.log.length > 7) G.log.pop();
+        return;
+      }
+
+      const maxRoll = Math.max(...G.yearEndContenders.map((id) => G.yearEndRolls[id]));
+      const tiedWinners = G.yearEndContenders.filter((id) => G.yearEndRolls[id] === maxRoll);
+
+      if (tiedWinners.length > 1) {
+        G.yearEndContenders = tiedWinners;
+        G.yearEndRolls = {};
+        const names = tiedWinners.map((id) => G.players[id].shortName).join(' og ');
+        G.log.unshift(
+          `⚖️ Uafgjort med ${maxRoll}! Omslag mellem ${names} – ${G.players[tiedWinners[0]].name} slår først.`
+        );
+        events.endTurn({ next: tiedWinners[0] });
+      } else {
+        const starterId = tiedWinners[0];
+        G.yearStarterId = starterId;
+        G.setupStep = 'homestead';
+        G.setupCompletedIds = [];
+        G.yearEndRolls = {};
+        G.yearEndContenders = [];
+        G.log.unshift(
+          `👑 ${G.players[starterId].name} slog højest (${maxRoll}) og vælger husmandssted først!`
+        );
+        events.endTurn({ next: starterId });
+      }
+
+      if (G.log.length > 7) G.log.pop();
     },
 
     chooseStartingHomestead: ({ G, ctx }, propId) => {
@@ -149,7 +212,9 @@ export const Landmandsspillet = {
       player.markersLeft -= 1;
 
       G.setupStep = 'crops';
-      G.log.unshift(`🏡 ${player.name} valgte et husmandssted (+ 3 marker). Vælg nu 3 forskellige afgrøder!`);
+      G.log.unshift(
+        `🏡 ${player.name} valgte et husmandssted (+ 3 marker). Vælg nu 3 forskellige afgrøder!`
+      );
       if (G.log.length > 7) G.log.pop();
     },
 
@@ -168,41 +233,49 @@ export const Landmandsspillet = {
 
       if (player.startingCrops.length < 3) {
         const left = 3 - player.startingCrops.length;
-        G.log.unshift(`🌾 ${player.name} lagde ${cropId} på mark #${fieldIndex + 1} (${left} tilbage).`);
-      } else {
-        const allPlayersReady = Object.values(G.players).every(
-          (p) => p.homesteadId && p.startingCrops.length === 3
+        G.log.unshift(
+          `🌾 ${player.name} lagde ${cropId} på mark #${fieldIndex + 1} (${left} tilbage).`
         );
+      } else {
+        if (!G.setupCompletedIds) G.setupCompletedIds = [];
+        G.setupCompletedIds.push(player.id);
 
-        if (allPlayersReady) {
+        if (G.setupCompletedIds.length >= ctx.numPlayers) {
+          const starterId = G.yearStarterId || '0';
           G.phase = 'playing';
           G.setupStep = null;
           G.turnStep = 'roll';
-          G.log.unshift(`🎲 Alle er klar! Spillet starter – ${G.players['0'].name} må slå med terningen!`);
-          events.endTurn({ next: '0' });
+          G.lastDice = null;
+          G.log.unshift(
+            `🎲 Alle er klar! Spillet starter – ${G.players[starterId].name} må slå med terningen!`
+          );
+          events.endTurn({ next: starterId });
         } else {
           G.setupStep = 'homestead';
           const nextId = String((Number(ctx.currentPlayer) + 1) % ctx.numPlayers);
-          G.log.unshift(`✅ ${player.name} er klar! Nu skal ${G.players[nextId].name} vælge husmandssted.`);
-          events.endTurn();
+          G.log.unshift(
+            `✅ ${player.name} er klar! Nu skal ${G.players[nextId].name} vælge husmandssted.`
+          );
+          events.endTurn({ next: nextId });
         }
       }
 
       if (G.log.length > 7) G.log.pop();
     },
-
-        // KØB DYREBESÆTNING (Når som helst i sin tur FØR terningeslag, max 2 stk.)
     buyLivestock: ({ G, ctx }) => {
-      if (G.phase !== 'playing' || G.turnStep !== 'roll') return;
+      const isAllowedPhase =
+        (G.phase === 'playing' && G.turnStep === 'roll') ||
+        (G.phase === 'yearEnd' && G.yearEndStep === 'market');
+      if (!isAllowedPhase) return;
 
       const player = G.players[ctx.currentPlayer];
-      if (player.finishedYear || G.allFinished) return;
+      if (G.phase === 'playing' && (player.finishedYear || G.allFinished)) return;
 
       const currentCount = player.livestockCount || 0;
-      if (currentCount >= 2) return; // Max 2 dyrebesætningskort pr. spiller
+      if (currentCount >= 2) return;
 
       const price = getPlayerLivestockPrice(G, player.id);
-      if (player.money < price) return; // Ikke råd
+      if (player.money < price) return;
 
       player.money -= price;
       player.livestockCount = currentCount + 1;
@@ -213,66 +286,127 @@ export const Landmandsspillet = {
       if (G.log.length > 7) G.log.pop();
     },
 
-     // KØB FORSIKRINGSBEVIS (Før terningeslag i sin tur – kombineres med eksisterende dækning)
- buyInsurance: ({ G, ctx }, tierId) => {
-   if (G.phase !== 'playing' || G.turnStep !== 'roll') return;
+    buyForest: ({ G, ctx }, forestId) => {
+      const isAllowedPhase =
+        (G.phase === 'playing' && G.turnStep === 'roll') ||
+        (G.phase === 'yearEnd' && G.yearEndStep === 'market');
+      if (!isAllowedPhase) return;
 
-   const player = G.players[ctx.currentPlayer];
-   if (player.finishedYear || G.allFinished) return;
+      const player = G.players[ctx.currentPlayer];
+      if (G.phase === 'playing' && (player.finishedYear || G.allFinished)) return;
+      if ((player.markersLeft ?? 0) <= 0) return;
+      if (G.ownedForests[forestId] !== undefined) return;
 
-   const tier = INSURANCE_TIERS.find((t) => t.id === tierId);
-   if (!tier) return;
+      const forest = FORESTS.find((f) => f.id === forestId);
+      if (!forest) return;
+      if (player.money < forest.value) return;
 
-   const available = G.insuranceStock?.[tierId] ?? 0;
-   if (available <= 0) return; // Udsolgt i banken
-   if (player.money < tier.price) return; // Ikke råd
+      player.money -= forest.value;
+      player.markersLeft -= 1;
+      G.ownedForests[forestId] = player.id;
 
-   player.money -= tier.price;
-   G.insuranceStock[tierId] = available - 1;
+      const ownedCount = Object.values(G.ownedForests).filter((id) => id === player.id).length;
+      G.log.unshift(
+        `🌲 ${player.name} købte en skov for ${forest.value.toLocaleString()} kr. (${ownedCount} skov(e) ejet).`
+      );
+      if (G.log.length > 7) G.log.pop();
+    },
 
-   if (!player.insurancePolicies) player.insurancePolicies = [];
-   player.insurancePolicies.push({
-     tierId: tier.id,
-     coverage: tier.coverage,
-     price: tier.price,
-     isFreeStarter: false,
-   });
+    sellForestAtYearEnd: ({ G, ctx }, forestId) => {
+      if (G.phase !== 'yearEnd' || G.yearEndStep !== 'market') return;
 
-   player.insurance = getPlayerTotalInsurance(player);
+      const player = G.players[ctx.currentPlayer];
+      if (G.ownedForests[forestId] !== player.id) return;
 
-   G.log.unshift(
-     `🛡️ ${player.name} tegnede forsikring (+${tier.coverage.toLocaleString()} kr.) for ${tier.price.toLocaleString()} kr. (I alt dækket: ${player.insurance.toLocaleString()} kr.).`
-   );
-   if (G.log.length > 7) G.log.pop();
- },
+      const forest = FORESTS.find((f) => f.id === forestId);
+      if (!forest) return;
 
+      delete G.ownedForests[forestId];
+      player.money += forest.value;
+      player.markersLeft = Math.min(4, (player.markersLeft ?? 0) + 1);
 
-     // KØB SKOV (Når som helst i sin tur FØR terningeslag, kræver mindst 1 ledig markeringsbrik)
- buyForest: ({ G, ctx }, forestId) => {
-   if (G.phase !== 'playing' || G.turnStep !== 'roll') return;
+      G.log.unshift(
+        `🌲💰 ${player.name} solgte en skov til banken for ${forest.value.toLocaleString()} kr.`
+      );
+      if (G.log.length > 7) G.log.pop();
+    },
 
-   const player = G.players[ctx.currentPlayer];
-   if (player.finishedYear || G.allFinished) return;
-   if ((player.markersLeft ?? 0) <= 0) return; // Ingen markeringsbrikker tilbage
-   if (G.ownedForests[forestId] !== undefined) return; // Skoven er allerede solgt
+    buyYearEndCrop: ({ G, ctx }, cropId) => {
+      if (G.phase !== 'yearEnd' || G.yearEndStep !== 'market') return;
 
-   const forest = FORESTS.find((f) => f.id === forestId);
-   if (!forest) return;
-   if (player.money < forest.value) return; // Ikke råd
+      const player = G.players[ctx.currentPlayer];
+      if (!player.yearEndCropsBought) player.yearEndCropsBought = [];
+      if (player.yearEndCropsBought.length >= 3) return;
+      if (player.yearEndCropsBought.includes(cropId)) return;
 
-   player.money -= forest.value;
-   player.markersLeft -= 1;
-   G.ownedForests[forestId] = player.id;
+      const homeProp = PROPERTIES.find((p) => p.id === player.homesteadId);
+      if (!homeProp) return;
 
-   const ownedCount = Object.values(G.ownedForests).filter((id) => id === player.id).length;
-   G.log.unshift(
-     `🌲 ${player.name} købte en skov for ${forest.value.toLocaleString()} kr. (${ownedCount} skov(e) ejet).`
-   );
-   if (G.log.length > 7) G.log.pop();
- },
+      const cost = getCropCostForProperty(homeProp.category);
+      if (player.money < cost) return;
 
+      const fieldIndex = player.yearEndCropsBought.length;
+      const fieldKey = `${homeProp.id}-${fieldIndex}`;
 
+      player.money -= cost;
+      player.yearEndCropsBought.push(cropId);
+      G.fieldCrops[fieldKey] = { cropId, count: 1 };
 
+      G.log.unshift(
+        `🌾 ${player.name} købte ${cropId} til mark #${fieldIndex + 1} for ${cost.toLocaleString()} kr.`
+      );
+      if (G.log.length > 7) G.log.pop();
+    },
+
+    finishYearEndMarket: ({ G, ctx }) => {
+      if (G.phase !== 'yearEnd' || G.yearEndStep !== 'market') return;
+
+      const player = G.players[ctx.currentPlayer];
+      if (player.insurancePolicies) {
+        player.insurancePolicies.forEach((pol) => {
+          pol.renewSelected = true;
+          pol.alreadyPaidThisYearEnd = false;
+        });
+      }
+      G.yearEndStep = 'insurance';
+    },
+
+    buyInsurance: ({ G, ctx }, tierId) => {
+      const isAllowedPhase =
+        (G.phase === 'playing' && G.turnStep === 'roll') ||
+        (G.phase === 'yearEnd' && G.yearEndStep === 'insurance');
+      if (!isAllowedPhase) return;
+
+      const player = G.players[ctx.currentPlayer];
+      if (G.phase === 'playing' && (player.finishedYear || G.allFinished)) return;
+
+      const tier = INSURANCE_TIERS.find((t) => t.id === tierId);
+      if (!tier) return;
+
+      const available = G.insuranceStock?.[tierId] ?? 0;
+      if (available <= 0) return;
+      if (player.money < tier.price) return;
+
+      player.money -= tier.price;
+      G.insuranceStock[tierId] = available - 1;
+
+      if (!player.insurancePolicies) player.insurancePolicies = [];
+      player.insurancePolicies.push({
+        tierId: tier.id,
+        coverage: tier.coverage,
+        price: tier.price,
+        isFreeStarter: false,
+        renewSelected: true,
+        alreadyPaidThisYearEnd: G.phase === 'yearEnd',
+      });
+
+      player.insurance = getPlayerTotalInsurance(player);
+
+      G.log.unshift(
+        `🛡️ ${player.name} tegnede forsikring (+${tier.coverage.toLocaleString()} kr.) for ${tier.price.toLocaleString()} kr. (I alt dækket: ${player.insurance.toLocaleString()} kr.).`
+      );
+      if (G.log.length > 7) G.log.pop();
+    },
     harvestCrops: ({ G, ctx }) => {
       if (G.phase !== 'playing' || G.turnStep !== 'roll') return;
 
@@ -284,8 +418,7 @@ export const Landmandsspillet = {
       const cropCount = countPlayerCrops(G, player.id);
       if (cropCount <= 0) return;
 
-      const payout = calculatePlayerHarvestPayout(G, player.id);
-
+      const { total: payout } = calculatePlayerHarvestDetails(G, player.id);
       clearPlayerCrops(G, player.id);
       player.money += payout;
       player.hasHarvestedThisYear = true;
@@ -295,6 +428,7 @@ export const Landmandsspillet = {
       );
       if (G.log.length > 7) G.log.pop();
     },
+
     rollAndMove: ({ G, ctx, random, events }) => {
       if (G.phase !== 'playing' || G.turnStep !== 'roll') return;
 
@@ -327,14 +461,24 @@ export const Landmandsspillet = {
         if (!G.firstFinisherId) {
           G.firstFinisherId = player.id;
           player.money += 100000;
-          G.log.unshift(`🏆 ${player.name} slog ${dice}, kom først i mål på 4. KVARTAL og fik 100.000 kr.!`);
+          G.log.unshift(
+            `🏆 ${player.name} slog ${dice}, kom først i mål på 4. KVARTAL og fik 100.000 kr.!`
+          );
         } else {
           G.log.unshift(`🏁 ${player.name} slog ${dice} og kom i mål på 4. KVARTAL!`);
         }
 
         if (Object.values(G.players).every((p) => p.finishedYear)) {
           G.allFinished = true;
-          G.log.unshift('🎉 Alle spillere er i mål på 4. KVARTAL! Klar til nyt år.');
+          G.phase = 'yearEnd';
+          G.yearEndStep = 'rollOrder';
+          G.yearEndRolls = {};
+          G.yearEndContenders = Object.keys(G.players);
+          const firstRoller = G.players[G.yearEndContenders[0]];
+          G.log.unshift(
+            `🎲 Alle er i mål! Slå om startrækkefølge – ${firstRoller.name} slår først.`
+          );
+          events.endTurn({ next: G.yearEndContenders[0] });
         } else {
           events.endTurn();
         }
@@ -353,12 +497,16 @@ export const Landmandsspillet = {
         );
       } else if (isSowDay) {
         G.turnStep = 'sow';
-        G.log.unshift(`🌱 ${player.name} landede på så-felt (dag ${nextPos})! Slå med grøn terning eller spring over.`);
+        G.log.unshift(
+          `🌱 ${player.name} landede på så-felt (dag ${nextPos})! Slå med grøn terning eller spring over.`
+        );
       } else if (isRedDay) {
         const q = getQuarterForDay(nextPos);
         G.turnStep = 'card';
         G.activeQuarterCard = q;
-        G.log.unshift(`🟥 ${player.name} landede på rødt felt (dag ${nextPos})! Træk et kort fra ${QUARTER_NAMES[q]}.`);
+        G.log.unshift(
+          `🟥 ${player.name} landede på rødt felt (dag ${nextPos})! Træk et kort fra ${QUARTER_NAMES[q]}.`
+        );
       } else {
         G.log.unshift(
           `${player.name} slog ${dice}${dice === 6 ? ' (EKSTRA SLAG!)' : ''} og rykkede til dag ${nextPos}`
@@ -368,7 +516,6 @@ export const Landmandsspillet = {
 
       if (G.log.length > 7) G.log.pop();
     },
-
     rollCropDice: ({ G, ctx, random, events }) => {
       if (G.phase !== 'playing' || G.turnStep !== 'sow') return;
 
@@ -378,9 +525,10 @@ export const Landmandsspillet = {
       G.lastCropDice = cropRoll;
 
       const ownedProps = PROPERTIES.filter((p) => G.ownedProperties[p.id] === player.id);
-      const minFieldCost = ownedProps.length > 0
-        ? Math.min(...ownedProps.map((p) => getCropCostForProperty(p.category)))
-        : 10000;
+      const minFieldCost =
+        ownedProps.length > 0
+          ? Math.min(...ownedProps.map((p) => getCropCostForProperty(p.category)))
+          : 10000;
       const totalMinCost = minFieldCost * cropRoll;
 
       if (player.money < totalMinCost) {
@@ -488,36 +636,214 @@ export const Landmandsspillet = {
 
       const player = G.players[ctx.currentPlayer];
       G.log.unshift(
-        `🃏 ${player.name} trak et kort fra ${QUARTER_NAMES[quarterId]} (kort-effekter kommer i trin 3).`
+        `🃏 ${player.name} trak et kort fra ${QUARTER_NAMES[quarterId]} (kort-effekter kommer til sidst).`
       );
       completeFieldTurn(G, ctx, events);
 
       if (G.log.length > 7) G.log.pop();
     },
+    rollYearEndOrder: ({ G, ctx, random, events }) => {
+      if (G.phase !== 'yearEnd' || G.yearEndStep !== 'rollOrder') return;
 
-    startNextYear: ({ G, events }) => {
-      if (!G.allFinished) return;
+      const playerId = ctx.currentPlayer;
+      if (!G.yearEndContenders.includes(playerId)) return;
 
-      Object.values(G.players).forEach((p) => {
-        p.position = 0;
-        p.finishedYear = false;
-        p.hasHarvestedThisYear = false;
-        p.year += 1;
+      const player = G.players[playerId];
+      const dice = random.D6();
+      G.lastDice = dice;
+      G.yearEndRolls[playerId] = dice;
+
+      const idx = G.yearEndContenders.indexOf(playerId);
+      if (idx + 1 < G.yearEndContenders.length) {
+        const nextId = G.yearEndContenders[idx + 1];
+        G.log.unshift(`🎲 ${player.name} slog ${dice}. Nu skal ${G.players[nextId].name} slå.`);
+        events.endTurn({ next: nextId });
+        if (G.log.length > 7) G.log.pop();
+        return;
+      }
+
+      const maxRoll = Math.max(...G.yearEndContenders.map((id) => G.yearEndRolls[id]));
+      const tiedWinners = G.yearEndContenders.filter((id) => G.yearEndRolls[id] === maxRoll);
+
+      if (tiedWinners.length > 1) {
+        G.yearEndContenders = tiedWinners;
+        G.yearEndRolls = {};
+        const names = tiedWinners.map((id) => G.players[id].shortName).join(' og ');
+        G.log.unshift(
+          `⚖️ Uafgjort med ${maxRoll}! Omslag mellem ${names} – ${G.players[tiedWinners[0]].name} slår først.`
+        );
+        events.endTurn({ next: tiedWinners[0] });
+      } else {
+        const starterId = tiedWinners[0];
+        G.yearStarterId = starterId;
+        G.yearEndStep = 'upgrade';
+        G.yearEndRolls = {};
+        G.yearEndContenders = [];
+        G.yearEndCompletedIds = [];
+        G.ruinedFields = {};
+        G.log.unshift(
+          `👑 ${G.players[starterId].name} slog højest (${maxRoll}) og starter årsskiftet!`
+        );
+        events.endTurn({ next: starterId });
+      }
+
+      if (G.log.length > 7) G.log.pop();
+    },
+
+    keepCurrentFarmAtYearEnd: ({ G, ctx }) => {
+      if (G.phase !== 'yearEnd' || G.yearEndStep !== 'upgrade') return;
+
+      const player = G.players[ctx.currentPlayer];
+      const homeProp = PROPERTIES.find((p) => p.id === player.homesteadId);
+      const count = player.livestockCount || 0;
+
+      if (count > 0 && homeProp) {
+        const unitCost = getLivestockUpkeepCost(homeProp.category);
+        const totalCost = count * unitCost;
+        player.money -= totalCost;
+        G.log.unshift(
+          `🐄 ${player.name} beholdt sin gård og betalte ${totalCost.toLocaleString()} kr. i fast omkostning for ${count} dyrebesætning(er).`
+        );
+      } else {
+        G.log.unshift(`🏡 ${player.name} beholdt sin gård (ingen dyreomkostninger).`);
+      }
+
+      G.yearEndStep = 'market';
+      player.yearEndCropsBought = [];
+      if (G.log.length > 7) G.log.pop();
+    },
+
+    upgradeFarmAtYearEnd: ({ G, ctx }, targetPropId) => {
+      if (G.phase !== 'yearEnd' || G.yearEndStep !== 'upgrade') return;
+
+      const player = G.players[ctx.currentPlayer];
+      const oldProp = PROPERTIES.find((p) => p.id === player.homesteadId);
+      const newProp = PROPERTIES.find((p) => p.id === targetPropId);
+      if (!oldProp || !newProp) return;
+
+      const expectedNextCat = getNextPropertyCategory(oldProp.category);
+      if (newProp.category !== expectedNextCat) return;
+      if (G.ownedProperties[targetPropId]) return;
+
+      const oldLivestockCount = player.livestockCount || 0;
+      const livestockRefund = oldLivestockCount * getPlayerLivestockPrice(G, player.id);
+      const oldFarmValue = getPropertyValuation(oldProp.category);
+      const newFarmPrice = getPropertyValuation(newProp.category);
+
+      const totalAvailableFunds = player.money + livestockRefund + oldFarmValue;
+      if (totalAvailableFunds < newFarmPrice) return;
+
+      player.money = totalAvailableFunds - newFarmPrice;
+      player.livestockCount = 0;
+
+      oldProp.fields.forEach((_, idx) => {
+        delete G.fieldCrops[`${oldProp.id}-${idx}`];
+      });
+      delete G.ownedProperties[oldProp.id];
+
+      G.ownedProperties[newProp.id] = player.id;
+      player.homesteadId = newProp.id;
+
+      if (newProp.category === 'slot') {
+        G.winnerId = player.id;
+        G.phase = 'gameOver';
+        G.log.unshift(`🏰🏆 ${player.name} HAR KØBT SLOTTET OG VUNDET LANDMANDSSPILLET!`);
+        return;
+      }
+
+      const netDiff = newFarmPrice - oldFarmValue - livestockRefund;
+      G.log.unshift(
+        `🏰 ${player.name} opgraderede til ${newProp.name} (netto ${netDiff >= 0 ? '-' : '+'}${Math.abs(netDiff).toLocaleString()} kr.)!`
+      );
+
+      G.yearEndStep = 'market';
+      player.yearEndCropsBought = [];
+      if (G.log.length > 7) G.log.pop();
+    },
+
+    toggleYearEndPolicyRenewal: ({ G, ctx }, policyIndex) => {
+      if (G.phase !== 'yearEnd' || G.yearEndStep !== 'insurance') return;
+
+      const player = G.players[ctx.currentPlayer];
+      const pol = player?.insurancePolicies?.[policyIndex];
+      if (!pol || pol.alreadyPaidThisYearEnd) return;
+
+      pol.renewSelected = !pol.renewSelected;
+    },
+
+    confirmYearEndInsurance: ({ G, ctx, events }) => {
+      if (G.phase !== 'yearEnd' || G.yearEndStep !== 'insurance') return;
+
+      const player = G.players[ctx.currentPlayer];
+      const policies = player.insurancePolicies || [];
+
+      const totalRenewalCost = policies.reduce((sum, pol) => {
+        if (pol.alreadyPaidThisYearEnd || !pol.renewSelected) return sum;
+        return sum + pol.price;
+      }, 0);
+
+      if (player.money < totalRenewalCost) return;
+
+      player.money -= totalRenewalCost;
+      const keptPolicies = [];
+
+      policies.forEach((pol) => {
+        if (pol.alreadyPaidThisYearEnd || pol.renewSelected) {
+          keptPolicies.push({
+            ...pol,
+            isFreeStarter: false,
+            renewSelected: true,
+            alreadyPaidThisYearEnd: false,
+          });
+        } else {
+          G.insuranceStock[pol.tierId] = (G.insuranceStock[pol.tierId] ?? 0) + 1;
+        }
       });
 
+      player.insurancePolicies = keptPolicies;
+      player.insurance = getPlayerTotalInsurance(player);
 
+      G.log.unshift(
+        `🛡️ ${player.name} bekræftede forsikring (${player.insurance.toLocaleString()} kr. dækning, betalte ${totalRenewalCost.toLocaleString()} kr.).`
+      );
 
-      const nextYear = G.players['0'].year;
-      G.ruinedFields = {};
-      G.firstFinisherId = null;
-      G.allFinished = false;
-      G.lastDice = null;
-      G.lastCropDice = null;
-      G.extraRoll = false;
-      G.pendingExtraRoll = false;
-      G.turnStep = 'roll';
-      G.log.unshift(`🌱 År ${nextYear} er startet! Alle rykker til START.`);
-      events.endTurn({ next: '0' });
+      if (!G.yearEndCompletedIds) G.yearEndCompletedIds = [];
+      G.yearEndCompletedIds.push(player.id);
+
+      if (G.yearEndCompletedIds.length < ctx.numPlayers) {
+        const nextId = String((Number(ctx.currentPlayer) + 1) % ctx.numPlayers);
+        G.yearEndStep = 'upgrade';
+        G.log.unshift(`➡️ Nu er det ${G.players[nextId].name}s tur til årsskifte.`);
+        events.endTurn({ next: nextId });
+      } else {
+        Object.values(G.players).forEach((p) => {
+          p.position = 0;
+          p.finishedYear = false;
+          p.hasHarvestedThisYear = false;
+          p.yearEndCropsBought = [];
+          p.year += 1;
+        });
+
+        const starterId = G.yearStarterId || '0';
+        const nextYear = G.players['0'].year;
+        G.ruinedFields = {};
+        G.firstFinisherId = null;
+        G.allFinished = false;
+        G.phase = 'playing';
+        G.yearEndStep = null;
+        G.yearEndCompletedIds = [];
+        G.lastDice = null;
+        G.lastCropDice = null;
+        G.extraRoll = false;
+        G.pendingExtraRoll = false;
+        G.turnStep = 'roll';
+        G.log.unshift(
+          `🌱 År ${nextYear} er startet! ${G.players[starterId].name} slår det første slag fra START.`
+        );
+        events.endTurn({ next: starterId });
+      }
+
+      if (G.log.length > 7) G.log.pop();
     },
   },
 };

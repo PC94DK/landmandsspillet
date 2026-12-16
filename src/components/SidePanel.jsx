@@ -14,8 +14,15 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
     return `Dag ${pos}`;
   };
 
+  const isRollingOrder =
+    (G.phase === 'setup' && G.setupStep === 'rollOrder') ||
+    (G.phase === 'yearEnd' && G.yearEndStep === 'rollOrder');
+
   const canRollWhite =
-    !isAnimating && isMyTurn && G.phase === 'playing' && G.turnStep === 'roll';
+    !isAnimating &&
+    isMyTurn &&
+    ((G.phase === 'playing' && G.turnStep === 'roll') || isRollingOrder);
+
   const canRollGreen =
     !isAnimating && isMyTurn && G.phase === 'playing' && G.turnStep === 'sow';
 
@@ -29,6 +36,27 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
     !currentPlayer.hasHarvestedThisYear &&
     getQuarterForDay(currentPlayer.position) === 'q3' &&
     currentCropsCount > 0;
+
+  const handleWhiteDiceRoll = () => {
+    if (G.phase === 'setup' && G.setupStep === 'rollOrder') {
+      moves.rollSetupOrder();
+    } else if (G.phase === 'yearEnd' && G.yearEndStep === 'rollOrder') {
+      moves.rollYearEndOrder();
+    } else {
+      moves.rollAndMove();
+    }
+  };
+
+  const policies = currentPlayer?.insurancePolicies || [];
+  const renewalTotalCost = policies.reduce((sum, pol) => {
+    if (pol.alreadyPaidThisYearEnd || !pol.renewSelected) return sum;
+    return sum + pol.price;
+  }, 0);
+  const plannedCoverage = policies.reduce((sum, pol) => {
+    if (!pol.alreadyPaidThisYearEnd && !pol.renewSelected) return sum;
+    return sum + pol.coverage;
+  }, 0);
+  const canAffordRenewal = (currentPlayer?.money ?? 0) >= renewalTotalCost;
 
   return (
     <div className="right-column">
@@ -45,28 +73,116 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
           </button>
         </div>
 
-        {G.allFinished ? (
-          <div className="turn-card" style={{ borderLeftColor: '#44bd32' }}>
-            <span className="turn-label">ÅRET ER SLUT!</span>
-            <strong className="turn-player">Alle er i mål på 4. KVARTAL</strong>
+        {G.phase === 'yearEnd' && G.yearEndStep === 'rollOrder' ? (
+          <div className="turn-card" style={{ borderLeftColor: currentPlayer.color }}>
+            <span className="turn-label">🎲 ÅRSSKIFTE – SLÅ OM STARTRÆKKEFØLGE:</span>
+            <strong className="turn-player">{currentPlayer.name}</strong>
+            <span className="setup-instruction">
+              Højeste slag med hvid terning starter!
+            </span>
+          </div>
+        ) : G.phase === 'yearEnd' && G.yearEndStep === 'upgrade' ? (
+          <div className="turn-card" style={{ borderLeftColor: currentPlayer.color }}>
+            <span className="turn-label">🏰 ÅRSSKIFTE – OPGRADER LANDMÆND / GÅRD:</span>
+            <strong className="turn-player">{currentPlayer.name}</strong>
+            <span className="setup-instruction">
+              Klik på en lysende større gård på kortet eller behold nuværende:
+            </span>
+            <button
+              type="button"
+              className="skip-sow-btn"
+              style={{ marginTop: '6px' }}
+              disabled={!isMyTurn}
+              onClick={() => moves.keepCurrentFarmAtYearEnd()}
+            >
+              🏡 Behold nuværende gård
+            </button>
+          </div>
+        ) : G.phase === 'yearEnd' && G.yearEndStep === 'market' ? (
+          <div className="turn-card" style={{ borderLeftColor: currentPlayer.color }}>
+            <span className="turn-label">🌲🌾🐄 ÅRSSKIFTE – HANDEL:</span>
+            <strong className="turn-player">{currentPlayer.name}</strong>
+            <span className="setup-instruction">
+              Sælg/køb skove, køb op til 3 afgrøder ({(currentPlayer.yearEndCropsBought || []).length}/3) eller dyrebesætning:
+            </span>
             <button
               className="roll-button"
               style={{ marginTop: '8px' }}
-              onClick={() => moves.startNextYear()}
+              disabled={!isMyTurn}
+              onClick={() => moves.finishYearEndMarket()}
             >
-              🌱 Start næste år (Ryk til START)
+              🛡️ Videre til forsikring ➡️
+            </button>
+          </div>
+        ) : G.phase === 'yearEnd' && G.yearEndStep === 'insurance' ? (
+          <div className="turn-card" style={{ borderLeftColor: '#1abc9c' }}>
+            <span className="turn-label">🛡️ ÅRSSKIFTE – FORSIKRING (TRIN 8):</span>
+            <strong className="turn-player">{currentPlayer.name}</strong>
+            <span className="setup-instruction" style={{ color: '#1abc9c' }}>
+              Vælg hvilke beviser du vil forny (eller tegn nye til venstre):
+            </span>
+
+            <div className="renewal-policies-list">
+              {policies.length === 0 ? (
+                <span className="renewal-empty">Ingen eksisterende beviser</span>
+              ) : (
+                policies.map((pol, idx) => {
+                  const isChecked = pol.alreadyPaidThisYearEnd || pol.renewSelected;
+                  return (
+                    <label
+                      key={idx}
+                      className={`renewal-policy-row ${isChecked ? 'checked' : 'unchecked'}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        disabled={!isMyTurn || pol.alreadyPaidThisYearEnd}
+                        onChange={() => moves.toggleYearEndPolicyRenewal(idx)}
+                      />
+                      <span>{pol.coverage.toLocaleString()} kr. dækning</span>
+                      <strong>
+                        {pol.alreadyPaidThisYearEnd
+                          ? 'Betalt ✓'
+                          : `${pol.price.toLocaleString()} kr.`}
+                      </strong>
+                    </label>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="renewal-summary">
+              <span>Ny dækning: {plannedCoverage.toLocaleString()} kr.</span>
+              <span>Fornyelse: {renewalTotalCost.toLocaleString()} kr.</span>
+            </div>
+
+            {!canAffordRenewal && (
+              <span className="popover-warn">Ikke råd – fravælg et eller flere beviser</span>
+            )}
+
+            <button
+              className="roll-button"
+              style={{ marginTop: '6px' }}
+              disabled={!isMyTurn || !canAffordRenewal}
+              onClick={() => moves.confirmYearEndInsurance()}
+            >
+              ✅ Bekræft & afslut årsskifte
             </button>
           </div>
         ) : G.phase === 'setup' ? (
           <div className="turn-card" style={{ borderLeftColor: currentPlayer.color }}>
             <span className="turn-label">
-              {G.setupStep === 'homestead'
+              {G.setupStep === 'rollOrder'
+                ? '🎲 OPSTART – SLÅ OM AT BEGYNDE:'
+                : G.setupStep === 'homestead'
                 ? '🏡 OPSTART (TRIN 1 AF 2):'
                 : `🌾 OPSTART (TRIN 2 AF 2 – ${currentPlayer.startingCrops.length}/3):`}
             </span>
             <strong className="turn-player">{currentPlayer.name}</strong>
             <span className="setup-instruction">
-              {G.setupStep === 'homestead'
+              {G.setupStep === 'rollOrder'
+                ? 'Slå med den hvide terning – højeste slag begynder!'
+                : G.setupStep === 'homestead'
                 ? 'Klik på et ledigt husmandssted på kortet'
                 : 'Klik på 3 forskellige afgrøder til venstre'}
             </span>
@@ -137,16 +253,18 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
             const availableMarkers = p.markersLeft ?? 4;
             const insuranceVal = p.insurance ?? 0;
             const livestockVal = p.livestockCount ?? 0;
+            const yearEndRollVal = G.yearEndRolls?.[p.id];
 
             return (
               <div
                 key={p.id}
-                className={`player-row ${!G.allFinished && p.id === ctx.currentPlayer ? 'active-row' : ''}`}
+                className={`player-row ${G.phase !== 'gameOver' && p.id === ctx.currentPlayer ? 'active-row' : ''}`}
               >
                 <span className="dot" style={{ backgroundColor: p.color }} />
                 <div className="player-info">
                   <strong>
                     {p.name} {G.firstFinisherId === p.id ? '🏆' : ''}
+                    {yearEndRollVal !== undefined ? ` (Slag: ${yearEndRollVal})` : ''}
                   </strong>
                   <span>
                     {formatPos(p.position)} • År {p.year} {p.hasHarvestedThisYear ? '• Høstet ✓' : ''}
@@ -243,12 +361,12 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
         </div>
       </div>
 
-      {!G.allFinished && (
+      {G.phase !== 'gameOver' && (
         <div className="dice-tray">
           <Dice3D
             variant="white"
             value={G.lastDice}
-            onRoll={() => moves.rollAndMove()}
+            onRoll={handleWhiteDiceRoll}
             disabled={!canRollWhite}
           />
           <Dice3D

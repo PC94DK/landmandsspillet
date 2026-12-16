@@ -1,4 +1,5 @@
 import { PROPERTIES, FORESTS } from '../boardData';
+import { getNextPropertyCategory, getPropertyValuation } from '../gameLogic';
 import { CROP_TYPES } from './CardDecks';
 import { LandscapeSvg } from './LandscapeSvg';
 
@@ -64,17 +65,26 @@ function BuildingIllustration({ category }) {
     </svg>
   );
 }
-
 export function InlandMap({ G, ctx, moves, isMyTurn }) {
   const isSelectingHomestead =
     isMyTurn && G?.phase === 'setup' && G?.setupStep === 'homestead';
 
   const currentPlayer = G?.players?.[ctx?.currentPlayer];
+  const isSelectingUpgrade =
+    isMyTurn && G?.phase === 'yearEnd' && G?.yearEndStep === 'upgrade';
+  const myHomeProp = currentPlayer
+    ? PROPERTIES.find((p) => p.id === currentPlayer.homesteadId)
+    : null;
+  const nextUpgradeCategory = myHomeProp
+    ? getNextPropertyCategory(myHomeProp.category)
+    : null;
+
+  const isYearEndMarket =
+    isMyTurn && G?.phase === 'yearEnd' && G?.yearEndStep === 'market';
+
   const canBuyForestPhase =
     isMyTurn &&
-    G?.phase === 'playing' &&
-    G?.turnStep === 'roll' &&
-    !currentPlayer?.finishedYear &&
+    ((G?.phase === 'playing' && G?.turnStep === 'roll') || isYearEndMarket) &&
     !G?.allFinished &&
     (currentPlayer?.markersLeft ?? 0) > 0;
 
@@ -87,15 +97,22 @@ export function InlandMap({ G, ctx, moves, isMyTurn }) {
         const owner = ownerId !== undefined ? G.players[ownerId] : null;
         const canBuyThisForest =
           canBuyForestPhase && !owner && (currentPlayer?.money ?? 0) >= forest.value;
+        const canSellThisForest =
+          isYearEndMarket && ownerId === currentPlayer?.id;
 
         return (
           <div
             key={forest.id}
-            onClick={() => canBuyThisForest && moves.buyForest(forest.id)}
-            className={`map-forest ${canBuyThisForest ? 'selectable-forest' : ''}`}
+            onClick={() => {
+              if (canBuyThisForest) moves.buyForest(forest.id);
+              else if (canSellThisForest) moves.sellForestAtYearEnd(forest.id);
+            }}
+            className={`map-forest ${canBuyThisForest ? 'selectable-forest' : ''} ${canSellThisForest ? 'sellable-forest' : ''}`}
             style={{ left: `${forest.x}%`, top: `${forest.y}%` }}
             title={
-              owner
+              canSellThisForest
+                ? `Klik for at SÆLGE din skov til banken for ${forest.value.toLocaleString()} kr.`
+                : owner
                 ? `Skov ejes af ${owner.name} (Værdi: ${forest.value.toLocaleString()} kr.)`
                 : canBuyThisForest
                 ? `Klik for at købe denne skov for ${forest.value.toLocaleString()} kr. (bruger 1 markeringsbrik)`
@@ -130,6 +147,13 @@ export function InlandMap({ G, ctx, moves, isMyTurn }) {
         const owner = ownerId !== undefined ? G.players[ownerId] : null;
         const canSelectAsHomestead =
           isSelectingHomestead && prop.category === 'husmandssted' && !owner;
+
+        const canSelectAsUpgrade =
+          isSelectingUpgrade &&
+          prop.category === nextUpgradeCategory &&
+          !owner;
+
+        const isSelectableBuilding = canSelectAsHomestead || canSelectAsUpgrade;
 
         return (
           <div key={prop.id} className="property-cluster" style={{ left: `${prop.x}%`, top: `${prop.y}%` }}>
@@ -179,11 +203,16 @@ export function InlandMap({ G, ctx, moves, isMyTurn }) {
             })}
 
             <div
-              onClick={() => canSelectAsHomestead && moves.chooseStartingHomestead(prop.id)}
-              className={`building-anchor cat-${prop.category} ${canSelectAsHomestead ? 'selectable-homestead' : ''}`}
+              onClick={() => {
+                if (canSelectAsHomestead) moves.chooseStartingHomestead(prop.id);
+                else if (canSelectAsUpgrade) moves.upgradeFarmAtYearEnd(prop.id);
+              }}
+              className={`building-anchor cat-${prop.category} ${isSelectableBuilding ? 'selectable-homestead' : ''}`}
               title={
                 canSelectAsHomestead
                   ? 'Klik for at vælge dette husmandssted som din bopæl!'
+                  : canSelectAsUpgrade
+                  ? `Klik for at opgradere til ${prop.name} (${getPropertyValuation(prop.category).toLocaleString()} kr.)!`
                   : owner
                   ? `Ejes af ${owner.name}`
                   : prop.name

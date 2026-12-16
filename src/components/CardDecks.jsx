@@ -34,13 +34,22 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
   const mustDrawCard =
     isMyTurn && G?.phase === 'playing' && G?.turnStep === 'card';
 
-  const highlightCrops = isChoosingStartCrops || isBuyingSowCrops;
+  const isYearEndMarket =
+    isMyTurn && G?.phase === 'yearEnd' && G?.yearEndStep === 'market';
+  const isYearEndInsurance =
+    isMyTurn && G?.phase === 'yearEnd' && G?.yearEndStep === 'insurance';
+
+  const yearEndBought = currentPlayer?.yearEndCropsBought || [];
+  const isBuyingYearEndCrops =
+    isYearEndMarket && yearEndBought.length < 3;
+
+  const highlightCrops = isChoosingStartCrops || isBuyingSowCrops || isBuyingYearEndCrops;
 
   const isBeforeRollPhase =
     isMyTurn &&
-    G?.phase === 'playing' &&
-    G?.turnStep === 'roll' &&
-    !currentPlayer?.finishedYear &&
+    ((G?.phase === 'playing' && G?.turnStep === 'roll' && !currentPlayer?.finishedYear) ||
+      isYearEndMarket ||
+      isYearEndInsurance) &&
     !G?.allFinished;
 
   const livestockCount = currentPlayer?.livestockCount || 0;
@@ -90,6 +99,8 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
             ? `Vælg afgrøde (${currentPlayer.startingCrops.length}/3)`
             : isBuyingSowCrops
             ? `Køb afgrøde (${G.sowPointsAvailable} tilbage)`
+            : isBuyingYearEndCrops
+            ? `Køb afgrøde (${yearEndBought.length}/3)`
             : 'Afgrøder'}
         </span>
         <div className="crops-grid">
@@ -103,14 +114,22 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
               : null;
             const canClickSow = isBuyingSowCrops && sowTarget !== null;
 
-            const canClick = canClickStart || canClickSow;
-            const isDimmed = alreadyChosenStart || (isBuyingSowCrops && !sowTarget);
+            const alreadyChosenYearEnd =
+              isYearEndMarket && yearEndBought.includes(crop.id);
+            const canClickYearEnd =
+              isBuyingYearEndCrops && !alreadyChosenYearEnd;
+
+            const canClick = canClickStart || canClickSow || canClickYearEnd;
+            const isDimmed =
+              alreadyChosenStart || alreadyChosenYearEnd || (isBuyingSowCrops && !sowTarget);
 
             let tooltip = `Bunke: ${crop.label}`;
-            if (alreadyChosenStart) {
-              tooltip = 'Du har allerede valgt denne afgrøde i opstarten';
+            if (alreadyChosenStart || alreadyChosenYearEnd) {
+              tooltip = 'Du har allerede valgt denne afgrøde';
             } else if (canClickStart) {
               tooltip = `Klik for at lægge ${crop.label} gratis på din mark`;
+            } else if (canClickYearEnd) {
+              tooltip = `Klik for at købe ${crop.label} til næste mark`;
             } else if (canClickSow) {
               tooltip = sowTarget.isStacking
                 ? `Klik for at stable endnu en ${crop.label} på din mark (${sowTarget.cost.toLocaleString()} kr.)`
@@ -125,6 +144,7 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
                 onClick={() => {
                   if (canClickStart) moves.chooseStartingCrop(crop.id);
                   else if (canClickSow) moves.buyCropDuringSow(crop.id);
+                  else if (canClickYearEnd) moves.buyYearEndCrop(crop.id);
                 }}
                 className={`crop-token-stack ${crop.colorClass} ${canClick ? 'selectable-crop' : ''} ${isDimmed ? 'used-crop' : ''}`}
                 title={tooltip}
@@ -150,17 +170,13 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
 
           <div
             onClick={() => {
-              if (isBeforeRollPhase) {
+              if ((G?.phase === 'playing' || isYearEndInsurance) && isBeforeRollPhase) {
                 setShowLivestockModal(false);
                 setShowInsuranceModal(true);
               }
             }}
             className="card-stack card-forsikring"
-            title={
-              isBeforeRollPhase
-                ? 'Klik for at se og tegne forsikring'
-                : 'Kan kun tegnes i din tur før terningeslag'
-            }
+            title="Klik for at se og tegne forsikring"
           >
             <div className="card-top">
               <div className="card-pattern">
@@ -173,17 +189,13 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
 
           <div
             onClick={() => {
-              if (isBeforeRollPhase) {
+              if ((G?.phase === 'playing' || isYearEndMarket) && isBeforeRollPhase) {
                 closeInsuranceModal();
                 setShowLivestockModal(true);
               }
             }}
             className="card-stack card-dyr"
-            title={
-              isBeforeRollPhase
-                ? 'Klik for at købe dyrebesætning'
-                : 'Kan kun købes i din tur før terningeslag'
-            }
+            title="Klik for at købe dyrebesætning"
           >
             <div className="card-top">
               <div className="card-pattern">

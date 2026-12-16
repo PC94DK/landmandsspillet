@@ -375,3 +375,12 @@
   50% { transform: scale(1.25) translateY(-6px); box-shadow: 0 6px 10px rgba(0, 0, 0, 0.8); }
   100% { transform: scale(1) translateY(0); }
 }
+
+.sellable-forest {
+  animation: pulseSellForest 1.2s infinite ease-in-out;
+}
+
+@keyframes pulseSellForest {
+  0%, 100% { filter: drop-shadow(0 0 4px #e67e22); }
+  50% { filter: drop-shadow(0 0 12px #fbc531); }
+}
