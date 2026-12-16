@@ -7,6 +7,17 @@ export const PLAYER_CONFIG = [
   { id: '3', defaultName: 'Spiller 4', colorName: 'Grøn', color: '#44bd32' },
 ];
 
+// Alle 6 forsikringsbeviser i banken (antal på lager, dækning og pris)
+export const INSURANCE_TIERS = [
+  { id: 'ins_3200', stock: 1, coverage: 3200000, price: 160000 },
+  { id: 'ins_1600', stock: 5, coverage: 1600000, price: 80000 },
+  { id: 'ins_800',  stock: 5, coverage: 800000,  price: 40000 },
+  { id: 'ins_400',  stock: 6, coverage: 400000,  price: 20000 },
+  { id: 'ins_200',  stock: 6, coverage: 200000,  price: 10000 },
+  { id: 'ins_100',  stock: 6, coverage: 100000,  price: 5000 },
+];
+
+
 export const QUARTER_NAMES = {
   q1: '1. KVARTAL',
   q2: '2. KVARTAL',
@@ -42,6 +53,14 @@ export function getPlayerLivestockPrice(G, playerId) {
   const player = G.players[playerId];
   const homeProp = PROPERTIES.find((p) => p.id === player?.homesteadId);
   return getLivestockCostForProperty(homeProp?.category || 'husmandssted');
+}
+
+// Beregn en spillers samlede forsikringsdækning ud fra deres aktive beviser
+export function getPlayerTotalInsurance(player) {
+  if (!player?.insurancePolicies || player.insurancePolicies.length === 0) {
+    return player?.insurance ?? 0;
+  }
+  return player.insurancePolicies.reduce((sum, pol) => sum + pol.coverage, 0);
 }
 
 

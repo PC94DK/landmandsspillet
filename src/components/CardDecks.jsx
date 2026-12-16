@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { findTargetFieldForSow, getPlayerLivestockPrice } from '../gameLogic';
+import {
+  INSURANCE_TIERS,
+  findTargetFieldForSow,
+  getPlayerLivestockPrice,
+} from '../gameLogic';
 
 const QUARTER_DECKS = [
   { id: 'q1', label: '1. KVARTAL', colorClass: 'deck-q1' },
@@ -19,6 +23,8 @@ export const CROP_TYPES = [
 
 export function CardDecks({ G, ctx, moves, isMyTurn }) {
   const [showLivestockModal, setShowLivestockModal] = useState(false);
+  const [showInsuranceModal, setShowInsuranceModal] = useState(false);
+  const [selectedInsuranceTier, setSelectedInsuranceTier] = useState(null);
 
   const currentPlayer = G?.players?.[ctx?.currentPlayer];
   const isChoosingStartCrops =
@@ -42,9 +48,13 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
   const canAffordAndFitLivestock =
     isBeforeRollPhase && livestockCount < 2 && (currentPlayer?.money ?? 0) >= livestockPrice;
 
+  const closeInsuranceModal = () => {
+    setShowInsuranceModal(false);
+    setSelectedInsuranceTier(null);
+  };
+
   return (
     <aside className="left-column">
-      {/* BOKS 1: De 4 kvartalsbunker */}
       <div className={`decks-group ${mustDrawCard ? 'highlight-crops-box' : ''}`}>
         <span className="decks-heading">
           {mustDrawCard ? 'Træk kvartalskort!' : 'Kvartalskort'}
@@ -74,8 +84,6 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
           })}
         </div>
       </div>
-
-      {/* BOKS 2 (I MIDTEN): De 6 afgrødebunker */}
       <div className={`decks-group crops-group ${highlightCrops ? 'highlight-crops-box' : ''}`}>
         <span className="decks-heading">
           {isChoosingStartCrops
@@ -129,7 +137,6 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
         </div>
       </div>
 
-      {/* BOKS 3: Specialkort & øvrige bunker */}
       <div className="decks-group" style={{ position: 'relative' }}>
         <span className="decks-heading">Øvrige kort</span>
         <div className="special-decks-list">
@@ -141,7 +148,20 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
             </div>
           </div>
 
-          <div className="card-stack card-forsikring">
+          <div
+            onClick={() => {
+              if (isBeforeRollPhase) {
+                setShowLivestockModal(false);
+                setShowInsuranceModal(true);
+              }
+            }}
+            className="card-stack card-forsikring"
+            title={
+              isBeforeRollPhase
+                ? 'Klik for at se og tegne forsikring'
+                : 'Kan kun tegnes i din tur før terningeslag'
+            }
+          >
             <div className="card-top">
               <div className="card-pattern">
                 <span className="card-badge">🛡️</span>
@@ -151,9 +171,13 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
             </div>
           </div>
 
-          {/* Dyrebesætning – blinker IKKE, men åbner købsboks ved klik i din tur før slag */}
           <div
-            onClick={() => isBeforeRollPhase && setShowLivestockModal(true)}
+            onClick={() => {
+              if (isBeforeRollPhase) {
+                closeInsuranceModal();
+                setShowLivestockModal(true);
+              }
+            }}
             className="card-stack card-dyr"
             title={
               isBeforeRollPhase
@@ -170,8 +194,6 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
             </div>
           </div>
         </div>
-
-        {/* Lille købs-popup til den aktive spiller */}
         {showLivestockModal && isBeforeRollPhase && (
           <div className="deck-confirm-popover">
             <div className="popover-title">🐄 Køb dyrebesætning</div>
@@ -206,6 +228,85 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
                 AFVIS
               </button>
             </div>
+          </div>
+        )}
+
+        {showInsuranceModal && isBeforeRollPhase && (
+          <div className="insurance-modal-popover">
+            <div className="insurance-modal-header">
+              <span>🛡️ Tegn forsikring</span>
+              <button
+                type="button"
+                className="popover-close-x"
+                onClick={closeInsuranceModal}
+                title="Luk vindue"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="insurance-current-bar">
+              Din nuværende dækning:{' '}
+              <strong>{(currentPlayer?.insurance ?? 0).toLocaleString()} kr.</strong>
+            </div>
+
+            <div className="insurance-tiers-list">
+              {INSURANCE_TIERS.map((tier) => {
+                const stockLeft = G?.insuranceStock?.[tier.id] ?? tier.stock;
+                const canAfford = (currentPlayer?.money ?? 0) >= tier.price;
+                const isAvailable = stockLeft > 0 && canAfford;
+                const isSelected = selectedInsuranceTier?.id === tier.id;
+
+                return (
+                  <button
+                    key={tier.id}
+                    type="button"
+                    disabled={stockLeft <= 0}
+                    onClick={() => setSelectedInsuranceTier(tier)}
+                    className={`insurance-tier-row ${isSelected ? 'selected' : ''} ${!isAvailable ? 'unavailable' : ''}`}
+                  >
+                    <span className="tier-stock">{stockLeft}x</span>
+                    <span className="tier-cov">{tier.coverage.toLocaleString()} kr.</span>
+                    <span className="tier-price">Pris: {tier.price.toLocaleString()}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedInsuranceTier && (
+              <div className="insurance-confirm-box">
+                <p className="popover-text">
+                  Vil du købe <strong>{selectedInsuranceTier.coverage.toLocaleString()} kr.</strong> dækning for{' '}
+                  <strong>{selectedInsuranceTier.price.toLocaleString()} kr.</strong>?
+                </p>
+                {(currentPlayer?.money ?? 0) < selectedInsuranceTier.price && (
+                  <p className="popover-warn">Du har ikke råd til dette bevis</p>
+                )}
+                <div className="popover-actions">
+                  <button
+                    type="button"
+                    className="popover-buy-btn"
+                    disabled={
+                      (currentPlayer?.money ?? 0) < selectedInsuranceTier.price ||
+                      (G?.insuranceStock?.[selectedInsuranceTier.id] ?? 0) <= 0
+                    }
+                    onClick={() => {
+                      moves.buyInsurance(selectedInsuranceTier.id);
+                      closeInsuranceModal();
+                    }}
+                  >
+                    KØB
+                  </button>
+                  <button
+                    type="button"
+                    className="popover-cancel-btn"
+                    onClick={() => setSelectedInsuranceTier(null)}
+                  >
+                    AFVIS
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

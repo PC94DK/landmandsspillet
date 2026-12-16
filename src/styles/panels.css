@@ -430,3 +430,128 @@
 .popover-cancel-btn:hover {
   background-color: #ff5252;
 }
+
+/* =========================================================
+   FORSIKRINGS-VINDUE MED LAGER, DÆKNING, PRIS & KØB/AFVIS
+   ========================================================= */
+.insurance-modal-popover {
+  position: absolute;
+  bottom: 10px;
+  left: -8px;
+  right: -8px;
+  background-color: #1e272e;
+  color: #f5f6fa;
+  border: 2px solid #1abc9c;
+  border-radius: 8px;
+  padding: 10px;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.9);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.insurance-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 900;
+  color: #1abc9c;
+  border-bottom: 1px solid #353b48;
+  padding-bottom: 4px;
+}
+
+.popover-close-x {
+  background-color: #353b48;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.popover-close-x:hover {
+  background-color: #e84118;
+}
+
+.insurance-current-bar {
+  font-size: 10px;
+  text-align: center;
+  background-color: rgba(26, 188, 156, 0.14);
+  padding: 4px;
+  border-radius: 4px;
+  color: #dcdde1;
+}
+
+.insurance-current-bar strong {
+  color: #1abc9c;
+}
+
+.insurance-tiers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.insurance-tier-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: #2f3640;
+  color: #ffffff;
+  border: 1px solid #57606f;
+  border-radius: 5px;
+  padding: 5px 6px;
+  font-size: 9.5px;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.insurance-tier-row:hover:not(:disabled) {
+  border-color: #1abc9c;
+  background-color: #353b48;
+}
+
+.insurance-tier-row.selected {
+  border-color: #fbc531;
+  background-color: #353b48;
+}
+
+.insurance-tier-row:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.tier-stock {
+  font-weight: 900;
+  color: #fbc531;
+  width: 20px;
+  text-align: left;
+}
+
+.tier-cov {
+  font-weight: 800;
+  color: #e8f8f5;
+  flex: 1;
+  text-align: left;
+}
+
+.tier-price {
+  font-weight: 700;
+  color: #a4b0be;
+}
+
+.insurance-confirm-box {
+  background-color: #2f3640;
+  border: 1.5px solid #fbc531;
+  border-radius: 6px;
+  padding: 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

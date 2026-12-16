@@ -2,27 +2,32 @@ import { PROPERTIES, RED_DAYS, FORESTS, SOW_DAYS } from './boardData';
 import {
   PLAYER_CONFIG,
   QUARTER_NAMES,
+  INSURANCE_TIERS,
   getQuarterForDay,
   getCropCostForProperty,
+  getPlayerLivestockPrice,
+  getPlayerTotalInsurance,
   countPlayerCrops,
   calculatePlayerHarvestDetails,
   clearPlayerCrops,
   findTargetFieldForSow,
   ruinCropFieldsForYear,
   removeCropTokens,
-  getPlayerLivestockPrice
 } from './logic/farmHelpers';
 
 export {
   PLAYER_CONFIG,
+  INSURANCE_TIERS,
   getQuarterForDay,
+  getPlayerLivestockPrice,
+  getPlayerTotalInsurance,
   countPlayerCrops,
   calculatePlayerHarvestDetails,
   findTargetFieldForSow,
   ruinCropFieldsForYear,
   removeCropTokens,
-  getPlayerLivestockPrice,
 };
+
 
 
 function completeFieldTurn(G, ctx, events) {
@@ -54,26 +59,27 @@ export const Landmandsspillet = {
       const cfg = PLAYER_CONFIG[i];
       const chosenName = customNames[i]?.trim() || cfg.defaultName;
 
-      players[id] = {
-        id,
-        name: `${chosenName} (${cfg.colorName})`,
-        shortName: chosenName,
-        color: cfg.color,
-        position: 0,
-        money: 200000,
-        insurance: 200000,
-        year: 1,
-        markersLeft: 4,
-        homesteadId: null,
-         ownedForests: {},
-        startingCrops: [],
-        livestockCount: 0, // Max 2 dyrebesætningskort pr. spiller
-        finishedYear: false,
-        hasHarvestedThisYear: false,
-        markersLeft: 4,
-        homesteadId: null,
-        startingCrops: [],
-      };
+
+        players[id] = {
+     id,
+     name: `${chosenName} (${cfg.colorName})`,
+     shortName: chosenName,
+     color: cfg.color,
+     position: 0,
+     money: 200000,
+     insurance: 200000,
+     insurancePolicies: [
+       { tierId: 'ins_200', coverage: 200000, price: 10000, isFreeStarter: true },
+     ],
+     year: 1,
+     finishedYear: false,
+     hasHarvestedThisYear: false,
+     markersLeft: 4,
+     homesteadId: null,
+     startingCrops: [],
+     livestockCount: 0,
+   };
+
     }
 
     return {
@@ -93,6 +99,12 @@ export const Landmandsspillet = {
       firstFinisherId: null,
       allFinished: false,
       log: [`Opstart: ${players['0'].name} skal vælge et gratis husmandssted på kortet.`],
+           insuranceStock: Object.fromEntries(
+        INSURANCE_TIERS.map((t) => [
+          t.id,
+          t.id === 'ins_200' ? Math.max(0, t.stock - ctx.numPlayers) : t.stock,
+        ])
+      ),
     };
   },
 
@@ -200,6 +212,40 @@ export const Landmandsspillet = {
       );
       if (G.log.length > 7) G.log.pop();
     },
+
+     // KØB FORSIKRINGSBEVIS (Før terningeslag i sin tur – kombineres med eksisterende dækning)
+ buyInsurance: ({ G, ctx }, tierId) => {
+   if (G.phase !== 'playing' || G.turnStep !== 'roll') return;
+
+   const player = G.players[ctx.currentPlayer];
+   if (player.finishedYear || G.allFinished) return;
+
+   const tier = INSURANCE_TIERS.find((t) => t.id === tierId);
+   if (!tier) return;
+
+   const available = G.insuranceStock?.[tierId] ?? 0;
+   if (available <= 0) return; // Udsolgt i banken
+   if (player.money < tier.price) return; // Ikke råd
+
+   player.money -= tier.price;
+   G.insuranceStock[tierId] = available - 1;
+
+   if (!player.insurancePolicies) player.insurancePolicies = [];
+   player.insurancePolicies.push({
+     tierId: tier.id,
+     coverage: tier.coverage,
+     price: tier.price,
+     isFreeStarter: false,
+   });
+
+   player.insurance = getPlayerTotalInsurance(player);
+
+   G.log.unshift(
+     `🛡️ ${player.name} tegnede forsikring (+${tier.coverage.toLocaleString()} kr.) for ${tier.price.toLocaleString()} kr. (I alt dækket: ${player.insurance.toLocaleString()} kr.).`
+   );
+   if (G.log.length > 7) G.log.pop();
+ },
+
 
      // KØB SKOV (Når som helst i sin tur FØR terningeslag, kræver mindst 1 ledig markeringsbrik)
  buyForest: ({ G, ctx }, forestId) => {
