@@ -1,9 +1,10 @@
 import { Dice3D } from './Dice3D';
-import { getQuarterForDay, countPlayerCrops } from '../gameLogic';
+import { getQuarterForDay, countPlayerCrops, calculatePlayerHarvestPayout } from '../gameLogic';
 
 export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby }) {
   const currentPlayer = G.players[ctx.currentPlayer];
   const playerList = Object.values(G.players);
+  const currentHarvestPayout = calculatePlayerHarvestPayout(G, currentPlayer.id);
 
   const isMyTurn =
     playerID === null || playerID === undefined || playerID === ctx.currentPlayer;
@@ -126,7 +127,8 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
                 className="harvest-btn"
                 onClick={() => moves.harvestCrops()}
               >
-                🌾 Jeg vil høste ({currentCropsCount}x = {(currentCropsCount * 25000).toLocaleString()} kr.)
+                🌾 Jeg vil høste ({currentCropsCount}x = {currentHarvestPayout.toLocaleString()} kr.)
+
               </button>
             )}
           </div>
@@ -196,6 +198,47 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
             </li>
           ))}
         </ul>
+      </div>
+            {/* Diskret takst-oversigt på én linje med brættets egne bygninger */}
+      <div className="harvest-rates-info">
+        <div className="rate-item" title="Husmandssted">
+          <svg className="rate-building-svg" viewBox="0 0 80 54">
+            <polygon points="12,26 40,8 68,26" fill="#c0392b" stroke="#78281f" strokeWidth="2" />
+            <rect x="52" y="10" width="6" height="12" fill="#922b21" />
+            <rect x="16" y="26" width="48" height="22" fill="#e74c3c" stroke="#78281f" strokeWidth="1.5" />
+            <rect x="35" y="34" width="10" height="14" fill="#f5cba7" />
+          </svg>
+          <span>25.000 pr. afgrøde</span>
+        </div>
+
+        <span className="rate-separator">●</span>
+
+
+        <div className="rate-item" title="Bondegård">
+          <svg className="rate-building-svg" viewBox="0 0 96 60">
+            <polygon points="10,24 48,6 86,24" fill="#a93226" stroke="#641e16" strokeWidth="2" />
+            <rect x="14" y="24" width="68" height="18" fill="#fdfefe" stroke="#7f8c8d" strokeWidth="1.5" />
+            <rect x="44" y="28" width="8" height="14" fill="#784212" />
+            <rect x="10" y="38" width="22" height="16" fill="#f2f4f4" stroke="#7f8c8d" strokeWidth="1.5" />
+            <rect x="64" y="38" width="22" height="16" fill="#f2f4f4" stroke="#7f8c8d" strokeWidth="1.5" />
+          </svg>
+          <span>75.000 pr. afgrøde</span>
+        </div>
+
+        <span className="rate-separator">●</span>
+
+
+        <div className="rate-item" title="Herregård">
+          <svg className="rate-building-svg" viewBox="0 0 110 64">
+            <polygon points="14,26 55,6 96,26" fill="#34495e" stroke="#1c2833" strokeWidth="2" />
+            <polygon points="42,26 55,14 68,26" fill="#f9e79f" stroke="#b7950b" strokeWidth="1.5" />
+            <rect x="18" y="26" width="74" height="24" fill="#f7dc6f" stroke="#b7950b" strokeWidth="1.5" />
+            <rect x="8" y="34" width="16" height="22" fill="#f9e79f" stroke="#b7950b" strokeWidth="1.5" />
+            <rect x="86" y="34" width="16" height="22" fill="#f9e79f" stroke="#b7950b" strokeWidth="1.5" />
+            <rect x="50" y="36" width="10" height="14" fill="#7e5109" />
+          </svg>
+          <span>250.000 pr. afgrøde</span>
+        </div>
       </div>
 
       {!G.allFinished && (

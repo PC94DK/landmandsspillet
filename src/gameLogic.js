@@ -29,6 +29,33 @@ export function getCropCostForProperty(category) {
   return 10000;
 }
 
+// Høst-udbetaling pr. afgrødebrik afhængigt af boligtypen (ret beløbene her!)
+export function getHarvestValueForProperty(category) {
+  if (category === 'husmandssted') return 25000;
+  if (category === 'bondegaard') return 75000;
+  if (category === 'herregaard') return 250000;
+  return 25000;
+}
+
+// Beregn den samlede høst-udbetaling for alle en spillers afgrødebrikker
+export function calculatePlayerHarvestPayout(G, playerId) {
+  const ownedProps = PROPERTIES.filter((p) => G.ownedProperties[p.id] === playerId);
+  let totalPayout = 0;
+
+  for (const prop of ownedProps) {
+    const valuePerCrop = getHarvestValueForProperty(prop.category);
+    for (let idx = 0; idx < prop.fields.length; idx++) {
+      const existing = G.fieldCrops[`${prop.id}-${idx}`];
+      if (existing) {
+        const count = typeof existing === 'string' ? 1 : existing.count || 1;
+        totalPayout += count * valuePerCrop;
+      }
+    }
+  }
+  return totalPayout;
+}
+
+
 export function countPlayerCrops(G, playerId) {
   const ownedProps = PROPERTIES.filter((p) => G.ownedProperties[p.id] === playerId);
   let total = 0;
@@ -253,7 +280,8 @@ export const Landmandsspillet = {
       const cropCount = countPlayerCrops(G, player.id);
       if (cropCount <= 0) return;
 
-      const payout = cropCount * 25000;
+      const payout = calculatePlayerHarvestPayout(G, player.id);
+
       clearPlayerCrops(G, player.id);
       player.money += payout;
       player.hasHarvestedThisYear = true;

@@ -1244,3 +1244,35 @@ transform: scale(min(calc(100vh / 860px), calc(100vw / 1440px), 1));
   filter: brightness(1.1);
   transform: translateY(-1px);
 }
+/* =========================================================
+   DISKRET TAKST-OVERSIGT PÅ ÉN LINJE UNDER LOG-BOKSEN
+   ========================================================= */
+.harvest-rates-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 0;
+  color: #dcdde1;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rate-item {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.rate-building-svg {
+  width: 18px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.rate-separator {
+  color: #b4939334;
+  font-size: 8px;
+  line-height: 1;
+}
