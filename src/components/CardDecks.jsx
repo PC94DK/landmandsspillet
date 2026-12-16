@@ -1,4 +1,4 @@
-import { findTargetFieldForSow } from '../gameLogic';
+import { findTargetFieldForSow, getPlayerLivestockPrice } from '../gameLogic';
 
 const QUARTER_DECKS = [
   { id: 'q1', label: '1. KVARTAL', colorClass: 'deck-q1' },
@@ -24,6 +24,18 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
     isMyTurn && G?.phase === 'playing' && G?.turnStep === 'sowAction' && G?.sowPointsAvailable > 0;
   const mustDrawCard =
     isMyTurn && G?.phase === 'playing' && G?.turnStep === 'card';
+
+    const livestockCount = currentPlayer?.livestockCount || 0;
+const livestockPrice = currentPlayer ? getPlayerLivestockPrice(G, currentPlayer.id) : 100000;
+const canBuyLivestock =
+  isMyTurn &&
+  G?.phase === 'playing' &&
+  G?.turnStep === 'roll' &&
+  !currentPlayer?.finishedYear &&
+  !G?.allFinished &&
+  livestockCount < 2 &&
+  currentPlayer?.money >= livestockPrice;
+
 
   const highlightCrops = isChoosingStartCrops || isBuyingSowCrops;
 
@@ -142,17 +154,35 @@ export function CardDecks({ G, ctx, moves, isMyTurn }) {
             </div>
           </div>
 
-          <div className="card-stack card-dyr">
-            <div className="card-top">
-              <div className="card-pattern">
-                <span className="card-badge">🐄</span>
-                <span className="card-title">DYREBESÆTNING</span>
-                <span className="card-sub">Bunke</span>
-              </div>
-            </div>
-          </div>
+                 <div
+         onClick={() => canBuyLivestock && moves.buyLivestock()}
+         className={`card-stack card-dyr ${canBuyLivestock ? 'selectable-deck' : ''}`}
+         title={
+           canBuyLivestock
+             ? `Klik for at købe en dyrebesætning (${livestockPrice.toLocaleString()} kr.)`
+             : livestockCount >= 2
+             ? 'Du har allerede maksimum (2/2 dyrebesætninger)'
+             : `Dyrebesætning (${livestockPrice.toLocaleString()} kr.) – kan købes før terningeslag`
+         }
+       >
+         <div className="card-top">
+           <div className="card-pattern">
+             <span className="card-badge">🐄</span>
+             <span className="card-title">DYREBESÆTNING</span>
+             <span className="card-sub">
+               {canBuyLivestock
+                 ? `Køb (${livestockPrice.toLocaleString()} kr.)`
+                 : `${livestockPrice.toLocaleString()} kr.`}
+             </span>
+           </div>
+         </div>
+       </div>
+
         </div>
       </div>
     </aside>
+
   );
+
 }
+

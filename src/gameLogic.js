@@ -1,127 +1,29 @@
 import { PROPERTIES, RED_DAYS, SOW_DAYS } from './boardData';
+import {
+  PLAYER_CONFIG,
+  QUARTER_NAMES,
+  getQuarterForDay,
+  getCropCostForProperty,
+  countPlayerCrops,
+  calculatePlayerHarvestDetails,
+  clearPlayerCrops,
+  findTargetFieldForSow,
+  ruinCropFieldsForYear,
+  removeCropTokens,
+  getPlayerLivestockPrice
+} from './logic/farmHelpers';
 
-export const PLAYER_CONFIG = [
-  { id: '0', defaultName: 'Spiller 1', colorName: 'Rød', color: '#e84118' },
-  { id: '1', defaultName: 'Spiller 2', colorName: 'Blå', color: '#0097e6' },
-  { id: '2', defaultName: 'Spiller 3', colorName: 'Gul', color: '#fbc531' },
-  { id: '3', defaultName: 'Spiller 4', colorName: 'Grøn', color: '#44bd32' },
-];
-
-export function getQuarterForDay(day) {
-  if (day >= 1 && day <= 27) return 'q1';
-  if (day >= 28 && day <= 54) return 'q2';
-  if (day >= 55 && day <= 81) return 'q3';
-  if (day >= 82 && day <= 108) return 'q4';
-  return null;
-}
-
-const QUARTER_NAMES = {
-  q1: '1. KVARTAL',
-  q2: '2. KVARTAL',
-  q3: '3. KVARTAL',
-  q4: '4. KVARTAL',
+export {
+  PLAYER_CONFIG,
+  getQuarterForDay,
+  countPlayerCrops,
+  calculatePlayerHarvestDetails,
+  findTargetFieldForSow,
+  ruinCropFieldsForYear,
+  removeCropTokens,
+  getPlayerLivestockPrice,
 };
 
-export function getCropCostForProperty(category) {
-  if (category === 'husmandssted') return 10000;
-  if (category === 'bondegaard') return 30000;
-  if (category === 'herregaard') return 100000;
-  return 10000;
-}
-
-// Høst-udbetaling pr. afgrødebrik afhængigt af boligtypen (ret beløbene her!)
-export function getHarvestValueForProperty(category) {
-  if (category === 'husmandssted') return 25000;
-  if (category === 'bondegaard') return 75000;
-  if (category === 'herregaard') return 250000;
-  return 25000;
-}
-
-// Beregn den samlede høst-udbetaling for alle en spillers afgrødebrikker
-export function calculatePlayerHarvestPayout(G, playerId) {
-  const ownedProps = PROPERTIES.filter((p) => G.ownedProperties[p.id] === playerId);
-  let totalPayout = 0;
-
-  for (const prop of ownedProps) {
-    const valuePerCrop = getHarvestValueForProperty(prop.category);
-    for (let idx = 0; idx < prop.fields.length; idx++) {
-      const existing = G.fieldCrops[`${prop.id}-${idx}`];
-      if (existing) {
-        const count = typeof existing === 'string' ? 1 : existing.count || 1;
-        totalPayout += count * valuePerCrop;
-      }
-    }
-  }
-  return totalPayout;
-}
-
-
-export function countPlayerCrops(G, playerId) {
-  const ownedProps = PROPERTIES.filter((p) => G.ownedProperties[p.id] === playerId);
-  let total = 0;
-
-  for (const prop of ownedProps) {
-    for (let idx = 0; idx < prop.fields.length; idx++) {
-      const existing = G.fieldCrops[`${prop.id}-${idx}`];
-      if (existing) {
-        total += typeof existing === 'string' ? 1 : existing.count || 1;
-      }
-    }
-  }
-  return total;
-}
-
-function clearPlayerCrops(G, playerId) {
-  const ownedProps = PROPERTIES.filter((p) => G.ownedProperties[p.id] === playerId);
-  for (const prop of ownedProps) {
-    for (let idx = 0; idx < prop.fields.length; idx++) {
-      delete G.fieldCrops[`${prop.id}-${idx}`];
-    }
-  }
-}
-
-export function findTargetFieldForSow(G, playerId, cropId) {
-  const player = G.players[playerId];
-  if (!player || player.hasHarvestedThisYear) return null;
-
-  const ownedProps = PROPERTIES.filter((p) => G.ownedProperties[p.id] === playerId);
-  const remainingRolls = G.sowPointsAvailable || 1;
-
-  for (const prop of ownedProps) {
-    const cost = getCropCostForProperty(prop.category);
-    if (player.money < cost * remainingRolls) continue;
-
-    for (let idx = 0; idx < prop.fields.length; idx++) {
-      const fieldKey = `${prop.id}-${idx}`;
-      const existing = G.fieldCrops[fieldKey];
-      const existingCropId = typeof existing === 'string' ? existing : existing?.cropId;
-      if (existingCropId === cropId) {
-        return { fieldKey, prop, idx, cost, isStacking: true };
-      }
-    }
-  }
-
-  for (const prop of ownedProps) {
-    const cost = getCropCostForProperty(prop.category);
-    if (player.money < cost * remainingRolls) continue;
-
-    const propAlreadyHasCrop = prop.fields.some((_, idx) => {
-      const existing = G.fieldCrops[`${prop.id}-${idx}`];
-      const existingCropId = typeof existing === 'string' ? existing : existing?.cropId;
-      return existingCropId === cropId;
-    });
-    if (propAlreadyHasCrop) continue;
-
-    for (let idx = 0; idx < prop.fields.length; idx++) {
-      const fieldKey = `${prop.id}-${idx}`;
-      if (!G.fieldCrops[fieldKey]) {
-        return { fieldKey, prop, idx, cost, isStacking: false };
-      }
-    }
-  }
-
-  return null;
-}
 
 function completeFieldTurn(G, ctx, events) {
   const player = G.players[ctx.currentPlayer];
@@ -139,6 +41,7 @@ function completeFieldTurn(G, ctx, events) {
     events.endTurn();
   }
 }
+
 export const Landmandsspillet = {
   name: 'landmandsspillet',
 
@@ -160,6 +63,10 @@ export const Landmandsspillet = {
         money: 200000,
         insurance: 200000,
         year: 1,
+        markersLeft: 4,
+        homesteadId: null,
+        startingCrops: [],
+        livestockCount: 0, // Max 2 dyrebesætningskort pr. spiller
         finishedYear: false,
         hasHarvestedThisYear: false,
         markersLeft: 4,
@@ -178,6 +85,7 @@ export const Landmandsspillet = {
       activeQuarterCard: null,
       ownedProperties: {},
       fieldCrops: {},
+      ruinedFields: {}, // Marker ødelagt af frost/vejr indtil årsskiftet
       lastDice: null,
       lastCropDice: null,
       extraRoll: false,
@@ -203,6 +111,7 @@ export const Landmandsspillet = {
       }
     },
   },
+
 
   moves: {
     setPlayerName: ({ G }, playerId, newName) => {
@@ -268,6 +177,29 @@ export const Landmandsspillet = {
 
       if (G.log.length > 7) G.log.pop();
     },
+
+        // KØB DYREBESÆTNING (Når som helst i sin tur FØR terningeslag, max 2 stk.)
+    buyLivestock: ({ G, ctx }) => {
+      if (G.phase !== 'playing' || G.turnStep !== 'roll') return;
+
+      const player = G.players[ctx.currentPlayer];
+      if (player.finishedYear || G.allFinished) return;
+
+      const currentCount = player.livestockCount || 0;
+      if (currentCount >= 2) return; // Max 2 dyrebesætningskort pr. spiller
+
+      const price = getPlayerLivestockPrice(G, player.id);
+      if (player.money < price) return; // Ikke råd
+
+      player.money -= price;
+      player.livestockCount = currentCount + 1;
+
+      G.log.unshift(
+        `🐄 ${player.name} købte en dyrebesætning for ${price.toLocaleString()} kr. (${player.livestockCount}/2).`
+      );
+      if (G.log.length > 7) G.log.pop();
+    },
+
 
     harvestCrops: ({ G, ctx }) => {
       if (G.phase !== 'playing' || G.turnStep !== 'roll') return;
@@ -501,7 +433,10 @@ export const Landmandsspillet = {
         p.year += 1;
       });
 
+
+
       const nextYear = G.players['0'].year;
+      G.ruinedFields = {};
       G.firstFinisherId = null;
       G.allFinished = false;
       G.lastDice = null;

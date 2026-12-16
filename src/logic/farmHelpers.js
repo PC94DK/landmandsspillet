@@ -1,0 +1,207 @@
+import { PROPERTIES } from '../boardData';
+
+export const PLAYER_CONFIG = [
+  { id: '0', defaultName: 'Spiller 1', colorName: 'Rød', color: '#e84118' },
+  { id: '1', defaultName: 'Spiller 2', colorName: 'Blå', color: '#0097e6' },
+  { id: '2', defaultName: 'Spiller 3', colorName: 'Gul', color: '#fbc531' },
+  { id: '3', defaultName: 'Spiller 4', colorName: 'Grøn', color: '#44bd32' },
+];
+
+export const QUARTER_NAMES = {
+  q1: '1. KVARTAL',
+  q2: '2. KVARTAL',
+  q3: '3. KVARTAL',
+  q4: '4. KVARTAL',
+};
+
+export function getQuarterForDay(day) {
+  if (day >= 1 && day <= 27) return 'q1';
+  if (day >= 28 && day <= 54) return 'q2';
+  if (day >= 55 && day <= 81) return 'q3';
+  if (day >= 82 && day <= 108) return 'q4';
+  return null;
+}
+
+export function getCropCostForProperty(category) {
+  if (category === 'husmandssted') return 10000;
+  if (category === 'bondegaard') return 30000;
+  if (category === 'herregaard') return 100000;
+  return 10000;
+}
+
+// Pris for at købe 1 dyrebesætning afhængigt af boligtypen
+export function getLivestockCostForProperty(category) {
+  if (category === 'husmandssted') return 100000;
+  if (category === 'bondegaard') return 300000;
+  if (category === 'herregaard') return 1000000;
+  return 100000;
+}
+
+// Find den aktuelle pris for 1 dyrebesætning til en given spiller
+export function getPlayerLivestockPrice(G, playerId) {
+  const player = G.players[playerId];
+  const homeProp = PROPERTIES.find((p) => p.id === player?.homesteadId);
+  return getLivestockCostForProperty(homeProp?.category || 'husmandssted');
+}
+
+
+export function getHarvestValueForProperty(category) {
+  if (category === 'husmandssted') return 100000;
+  if (category === 'bondegaard') return 300000;
+  if (category === 'herregaard') return 1000000;
+  return 100000;
+}
+
+export function countPlayerCrops(G, playerId) {
+  const ownedProps = PROPERTIES.filter((p) => G.ownedProperties[p.id] === playerId);
+  let total = 0;
+
+  for (const prop of ownedProps) {
+    for (let idx = 0; idx < prop.fields.length; idx++) {
+      const existing = G.fieldCrops[`${prop.id}-${idx}`];
+      if (existing) {
+        total += typeof existing === 'string' ? 1 : existing.count || 1;
+      }
+    }
+  }
+  return total;
+}
+
+export function calculatePlayerHarvestDetails(G, playerId) {
+  const ownedProps = PROPERTIES.filter((p) => G.ownedProperties[p.id] === playerId);
+  let totalPayout = 0;
+  const parts = [];
+
+  for (const prop of ownedProps) {
+    const valuePerCrop = getHarvestValueForProperty(prop.category);
+    let propCrops = 0;
+
+    for (let idx = 0; idx < prop.fields.length; idx++) {
+      const existing = G.fieldCrops[`${prop.id}-${idx}`];
+      if (existing) {
+        propCrops += typeof existing === 'string' ? 1 : existing.count || 1;
+      }
+    }
+
+    if (propCrops > 0) {
+      totalPayout += propCrops * valuePerCrop;
+      parts.push(`${propCrops}x${valuePerCrop.toLocaleString()}`);
+    }
+  }
+
+  return {
+    total: totalPayout,
+    breakdown: parts.join(' + '),
+  };
+}
+
+export function clearPlayerCrops(G, playerId) {
+  const ownedProps = PROPERTIES.filter((p) => G.ownedProperties[p.id] === playerId);
+  for (const prop of ownedProps) {
+    for (let idx = 0; idx < prop.fields.length; idx++) {
+      delete G.fieldCrops[`${prop.id}-${idx}`];
+    }
+  }
+}
+
+export function ruinCropFieldsForYear(G, cropId, targetPlayerId = null) {
+  let affectedCount = 0;
+
+  Object.entries(G.ownedProperties).forEach(([propId, ownerId]) => {
+    if (targetPlayerId !== null && ownerId !== targetPlayerId) return;
+    const prop = PROPERTIES.find((p) => p.id === propId);
+    if (!prop) return;
+
+    prop.fields.forEach((_, idx) => {
+      const fieldKey = `${propId}-${idx}`;
+      const existing = G.fieldCrops[fieldKey];
+      const existingCropId = typeof existing === 'string' ? existing : existing?.cropId;
+
+      if (existingCropId === cropId) {
+        delete G.fieldCrops[fieldKey];
+        G.ruinedFields[fieldKey] = cropId;
+        affectedCount += 1;
+      }
+    });
+  });
+
+  return affectedCount;
+}
+
+export function removeCropTokens(G, cropId, amountToRemove = 1, targetPlayerId = null) {
+  let removedTotal = 0;
+
+  Object.entries(G.ownedProperties).forEach(([propId, ownerId]) => {
+    if (targetPlayerId !== null && ownerId !== targetPlayerId) return;
+    const prop = PROPERTIES.find((p) => p.id === propId);
+    if (!prop) return;
+
+    prop.fields.forEach((_, idx) => {
+      const fieldKey = `${propId}-${idx}`;
+      const existing = G.fieldCrops[fieldKey];
+      if (!existing) return;
+
+      const existingCropId = typeof existing === 'string' ? existing : existing.cropId;
+      if (existingCropId === cropId) {
+        const currentCount = typeof existing === 'string' ? 1 : existing.count || 1;
+        const removed = Math.min(currentCount, amountToRemove);
+        const left = currentCount - removed;
+
+        if (left <= 0) {
+          delete G.fieldCrops[fieldKey];
+        } else {
+          G.fieldCrops[fieldKey] = { cropId, count: left };
+        }
+        removedTotal += removed;
+      }
+    });
+  });
+
+  return removedTotal;
+}
+
+export function findTargetFieldForSow(G, playerId, cropId) {
+  const player = G.players[playerId];
+  if (!player || player.hasHarvestedThisYear) return null;
+
+  const ownedProps = PROPERTIES.filter((p) => G.ownedProperties[p.id] === playerId);
+  const remainingRolls = G.sowPointsAvailable || 1;
+
+  for (const prop of ownedProps) {
+    const cost = getCropCostForProperty(prop.category);
+    if (player.money < cost * remainingRolls) continue;
+
+    for (let idx = 0; idx < prop.fields.length; idx++) {
+      const fieldKey = `${prop.id}-${idx}`;
+      if (G.ruinedFields?.[fieldKey]) continue;
+
+      const existing = G.fieldCrops[fieldKey];
+      const existingCropId = typeof existing === 'string' ? existing : existing?.cropId;
+      if (existingCropId === cropId) {
+        return { fieldKey, prop, idx, cost, isStacking: true };
+      }
+    }
+  }
+
+  for (const prop of ownedProps) {
+    const cost = getCropCostForProperty(prop.category);
+    if (player.money < cost * remainingRolls) continue;
+
+    const propAlreadyHasCrop = prop.fields.some((_, idx) => {
+      const existing = G.fieldCrops[`${prop.id}-${idx}`];
+      const existingCropId = typeof existing === 'string' ? existing : existing?.cropId;
+      return existingCropId === cropId;
+    });
+    if (propAlreadyHasCrop) continue;
+
+    for (let idx = 0; idx < prop.fields.length; idx++) {
+      const fieldKey = `${prop.id}-${idx}`;
+      if (G.ruinedFields?.[fieldKey]) continue;
+      if (!G.fieldCrops[fieldKey]) {
+        return { fieldKey, prop, idx, cost, isStacking: false };
+      }
+    }
+  }
+
+  return null;
+}

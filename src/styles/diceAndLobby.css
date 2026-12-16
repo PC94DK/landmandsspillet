@@ -1,0 +1,254 @@
+/* De to 3D-terninger ved 1. kvartal */
+.dice-tray {
+  position: absolute;
+  bottom: 0;
+  left: 8px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 16px;
+}
+
+.dice-stage {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  perspective: 400px;
+  z-index: 40;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dice-stage:hover:not(.dice-disabled):not(.rolling-on-board):not(.rolling-green-on-board) {
+  transform: scale(1.12);
+}
+
+.dice-stage.rolling-on-board {
+  transform: translate(-450px, -275px) scale(1.45) !important;
+  z-index: 60;
+}
+
+.dice-stage.rolling-green-on-board {
+  transform: translate(-550px, -275px) scale(1.45) !important;
+  z-index: 60;
+}
+
+.dice-stage.dice-disabled { cursor: default; opacity: 0.85; }
+
+.cube {
+  width: 38px;
+  height: 38px;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.2, 0.85, 0.3, 1.05);
+}
+
+.dice-face {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  background: radial-gradient(circle at 30% 30%, #ffffff, #e6e9ef);
+  border: 1.5px solid #95a5a6;
+  border-radius: 7px;
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.18);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 5px;
+  place-items: center;
+}
+
+.pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #1e272e;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+
+.dice-face.green-face {
+  background: radial-gradient(circle at 30% 30%, #2ecc71, #1e8449);
+  border: 1.5px solid #145a32;
+}
+
+.dice-face.green-face .pip {
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.face-front  { transform: rotateY(0deg) translateZ(19px); }
+.face-back   { transform: rotateY(180deg) translateZ(19px); }
+.face-right  { transform: rotateY(90deg) translateZ(19px); }
+.face-left   { transform: rotateY(-90deg) translateZ(19px); }
+.face-top    { transform: rotateX(90deg) translateZ(19px); }
+.face-bottom { transform: rotateX(-90deg) translateZ(19px); }
+
+/* Start-lobby (Lokalt & Online spil) */
+.lobby-overlay {
+  width: 100vw;
+  height: 100vh;
+  background: radial-gradient(circle at center, #2f3640 0%, #1e272e 100%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.lobby-card {
+  width: 100%;
+  max-width: 460px;
+  background-color: #2f3640;
+  color: #f5f6fa;
+  border: 3px solid #dcdde1;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.lobby-header { text-align: center; }
+.lobby-icon { font-size: 32px; }
+.lobby-header h1 { font-size: 24px; margin-top: 4px; color: #fbc531; }
+.lobby-header p { font-size: 12px; color: #a4b0be; margin-top: 2px; }
+
+.lobby-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  background-color: #1e272e;
+  padding: 5px;
+  border-radius: 8px;
+}
+
+.lobby-tab {
+  background: transparent;
+  color: #a4b0be;
+  border: none;
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lobby-tab.active { background-color: #4a69bd; color: #ffffff; }
+.lobby-form { display: flex; flex-direction: column; gap: 12px; }
+.lobby-players-list { display: flex; flex-direction: column; gap: 8px; }
+
+.lobby-player-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: #353b48;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+
+.lobby-color-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.lobby-player-row input,
+.online-field input,
+.online-field select {
+  flex: 1;
+  background-color: #1e272e;
+  color: #ffffff;
+  border: 1px solid #57606f;
+  border-radius: 5px;
+  padding: 7px 10px;
+  font-size: 13px;
+  outline: none;
+}
+
+.lobby-player-row input:focus,
+.online-field input:focus { border-color: #fbc531; }
+.lobby-color-label { font-size: 11px; color: #a4b0be; width: 36px; text-align: right; }
+
+.remove-player-btn {
+  background-color: #e84118;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.add-player-btn {
+  background-color: transparent;
+  color: #4cd137;
+  border: 1.5px dashed #4cd137;
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.add-player-btn:hover { background-color: rgba(76, 209, 55, 0.1); }
+
+.start-game-btn {
+  background-color: #44bd32;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  margin-top: 4px;
+  box-shadow: 0 4px 12px rgba(68, 189, 50, 0.4);
+}
+
+.start-game-btn:hover { background-color: #4cd137; }
+
+.online-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.online-field { display: flex; flex-direction: column; gap: 4px; }
+.online-field label { font-size: 11px; font-weight: 700; color: #a4b0be; }
+.seat-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.seat-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #353b48;
+  color: #ffffff;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  padding: 7px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.seat-btn.selected { background-color: #1e272e; box-shadow: 0 0 8px rgba(255, 255, 255, 0.25); }
+
+.online-hint {
+  font-size: 11px;
+  color: #dcdde1;
+  background-color: rgba(74, 105, 189, 0.2);
+  border-left: 3px solid #4a69bd;
+  padding: 8px;
+  border-radius: 4px;
+  line-height: 1.4;
+}

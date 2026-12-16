@@ -1,10 +1,9 @@
 import { Dice3D } from './Dice3D';
-import { getQuarterForDay, countPlayerCrops, calculatePlayerHarvestPayout } from '../gameLogic';
+import { getQuarterForDay, countPlayerCrops, calculatePlayerHarvestDetails } from '../gameLogic';
 
 export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby }) {
   const currentPlayer = G.players[ctx.currentPlayer];
   const playerList = Object.values(G.players);
-  const currentHarvestPayout = calculatePlayerHarvestPayout(G, currentPlayer.id);
 
   const isMyTurn =
     playerID === null || playerID === undefined || playerID === ctx.currentPlayer;
@@ -20,8 +19,8 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
   const canRollGreen =
     !isAnimating && isMyTurn && G.phase === 'playing' && G.turnStep === 'sow';
 
-  // Må spilleren høste lige nu? (3. kvartal, før slag, og har afgrøder på markerne)
   const currentCropsCount = countPlayerCrops(G, currentPlayer.id);
+  const harvestDetails = calculatePlayerHarvestDetails(G, currentPlayer.id);
   const canHarvestNow =
     !isAnimating &&
     isMyTurn &&
@@ -127,18 +126,17 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
                 className="harvest-btn"
                 onClick={() => moves.harvestCrops()}
               >
-                🌾 Jeg vil høste ({currentCropsCount}x = {currentHarvestPayout.toLocaleString()} kr.)
-
+                🌾 Jeg vil høste ({currentCropsCount}x = {harvestDetails.total.toLocaleString()} kr.)
               </button>
             )}
           </div>
         )}
-
         <div className="players-section">
           <h3>Spillere</h3>
           {playerList.map((p) => {
             const availableMarkers = p.markersLeft ?? 4;
             const insuranceVal = p.insurance ?? 0;
+            const livestockVal = p.livestockCount ?? 0;
 
             return (
               <div
@@ -181,6 +179,13 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
                         : 'Ingen forsikring'}
                     </span>
                   </div>
+
+                  <div className={`player-livestock ${livestockVal === 0 ? 'no-livestock' : ''}`}>
+                    🐄 Besætning:{' '}
+                    <span>
+                      {livestockVal > 0 ? `${livestockVal} / 2 kort` : 'Ingen besætning'}
+                    </span>
+                  </div>
                 </div>
                 <span className="player-money">{p.money.toLocaleString()} kr.</span>
               </div>
@@ -199,7 +204,6 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
           ))}
         </ul>
       </div>
-            {/* Diskret takst-oversigt på én linje med brættets egne bygninger */}
       <div className="harvest-rates-info">
         <div className="rate-item" title="Husmandssted">
           <svg className="rate-building-svg" viewBox="0 0 80 54">
@@ -208,11 +212,10 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
             <rect x="16" y="26" width="48" height="22" fill="#e74c3c" stroke="#78281f" strokeWidth="1.5" />
             <rect x="35" y="34" width="10" height="14" fill="#f5cba7" />
           </svg>
-          <span>25.000 pr. afgrøde</span>
+          <span>100.000 pr. afgrøde</span>
         </div>
 
         <span className="rate-separator">●</span>
-
 
         <div className="rate-item" title="Bondegård">
           <svg className="rate-building-svg" viewBox="0 0 96 60">
@@ -222,11 +225,10 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
             <rect x="10" y="38" width="22" height="16" fill="#f2f4f4" stroke="#7f8c8d" strokeWidth="1.5" />
             <rect x="64" y="38" width="22" height="16" fill="#f2f4f4" stroke="#7f8c8d" strokeWidth="1.5" />
           </svg>
-          <span>75.000 pr. afgrøde</span>
+          <span>300.000 pr. afgrøde</span>
         </div>
 
         <span className="rate-separator">●</span>
-
 
         <div className="rate-item" title="Herregård">
           <svg className="rate-building-svg" viewBox="0 0 110 64">
@@ -237,7 +239,7 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
             <rect x="86" y="34" width="16" height="22" fill="#f9e79f" stroke="#b7950b" strokeWidth="1.5" />
             <rect x="50" y="36" width="10" height="14" fill="#7e5109" />
           </svg>
-          <span>250.000 pr. afgrøde</span>
+          <span>1.000.000 pr. afgrøde</span>
         </div>
       </div>
 
