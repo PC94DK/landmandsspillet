@@ -1,7 +1,14 @@
+import { useState } from 'react';
 import { Dice3D } from './Dice3D';
+import { CardPreviewModal } from './CardPreviewModal';
 import { getQuarterForDay, countPlayerCrops, calculatePlayerHarvestDetails } from '../gameLogic';
 
+const SHOW_CARD_PREVIEW_BUTTON = false; // Skift til true når du vil teste Q2, Q3 og Q4 visuelt!
+
+
 export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby }) {
+  const [showCardPreview, setShowCardPreview] = useState(false);
+
   const currentPlayer = G.players[ctx.currentPlayer];
   const playerList = Object.values(G.players);
 
@@ -61,17 +68,31 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
   return (
     <div className="right-column">
       <aside className="side-panel">
-        <div className="panel-header-row">
-          <h2 className="panel-title">Landmandsspillet</h2>
-          <button
-            type="button"
-            className="lobby-back-btn"
-            onClick={onBackToLobby}
-            title="Tilbage til startskærmen"
-          >
-            Lobby
-          </button>
-        </div>
+             <div className="panel-header-row">
+       <h2 className="panel-title">Landmandsspillet</h2>
+       <div style={{ display: 'flex', gap: '5px' }}>
+         {SHOW_CARD_PREVIEW_BUTTON && (
+           <button
+             type="button"
+             className="lobby-back-btn"
+             style={{ backgroundColor: '#4a69bd' }}
+             onClick={() => setShowCardPreview(true)}
+             title="Se alle kvartalskort grafisk"
+           >
+             🃏 Kort
+           </button>
+         )}
+         <button
+           type="button"
+           className="lobby-back-btn"
+           onClick={onBackToLobby}
+           title="Tilbage til startskærmen"
+         >
+           Lobby
+         </button>
+       </div>
+     </div>
+
 
         {G.phase === 'yearEnd' && G.yearEndStep === 'rollOrder' ? (
           <div className="turn-card" style={{ borderLeftColor: currentPlayer.color }}>
@@ -304,6 +325,17 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
                       {livestockVal > 0 ? `${livestockVal} / 2 kort` : 'Ingen besætning'}
                     </span>
                   </div>
+                                    {(p.savedCards?.length ?? 0) > 0 && (
+                    <div
+                      className="player-insurance"
+                      style={{ color: '#fbc531' }}
+                      title={p.savedCards.map((c) => c.title).join(', ')}
+                    >
+                      🃏 Gemte kort:{' '}
+                      <span>{p.savedCards.length} stk. (udbetales ved årsskifte)</span>
+                    </div>
+                  )}
+
                 </div>
                 <span className="player-money">{p.money.toLocaleString()} kr.</span>
               </div>
@@ -376,6 +408,10 @@ export function SidePanel({ G, ctx, moves, isAnimating, playerID, onBackToLobby 
             disabled={!canRollGreen}
           />
         </div>
+      )}
+
+      {showCardPreview && (
+        <CardPreviewModal onClose={() => setShowCardPreview(false)} />
       )}
     </div>
   );

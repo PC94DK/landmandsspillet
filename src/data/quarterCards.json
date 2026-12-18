@@ -1,0 +1,172 @@
+{
+  "q1": [
+    {
+      "id": "q1_01",
+      "title": "Nyplantning af skov",
+      "text": "Betal 30.000 kr. per skov du ejer.",
+      "effect": { "type": "payPerForest", "amount": 30000 }
+    },
+    {
+      "id": "q1_02",
+      "title": "Regn og oversvømmelse!",
+      "text": "Alle dine marker skal tilsås igen. Fjern samtlige tilsåningsbrikker og køb nye. Ingen forsikringer dækker dette.",
+      "effect": { "type": "floodResow" }
+    },
+    {
+      "id": "q1_03",
+      "title": "Leje af høstmaskine",
+      "text": "Betal 30.000 kr. til naboen til venstre",
+      "effect": { "type": "payNeighbor", "direction": "left", "amount": 30000 }
+    },
+    {
+      "id": "q1_04",
+      "title": "Storm!",
+      "text": "Store skader på din ejendom.",
+      "subTitle": "Betal",
+      "subText": "Husmandssted 200.000 kr.\nBondegård 750.000 kr.\nHerregård 2.000.000 kr.\n\nHvis du er forsikret, får du erstatning.",
+      "effect": {
+        "type": "payByFarm",
+        "insured": true,
+        "rates": { "husmandssted": 200000, "bondegaard": 750000, "herregaard": 2000000 }
+      }
+    },
+    {
+      "id": "q1_05",
+      "title": "Tak for lån!",
+      "text": "Din nabo til højre tilbagebetaler et lån på 25.000 kr. til dig.",
+      "effect": { "type": "receiveFromNeighbor", "direction": "right", "amount": 25000 }
+    },
+    {
+      "id": "q1_06",
+      "title": "Tilbagebetaling af skat!",
+      "text": "Slå med terningen. Du modtager 10.000 kr. per terningeøje.",
+      "effect": { "type": "diceGain", "perPip": 10000 }
+    },
+    {
+      "id": "q1_07",
+      "title": "Storm!",
+      "text": "Store skader på din ejendom.",
+      "subTitle": "Betal",
+      "subText": "Husmandssted 20.000 kr.\nBondegård 50.000 kr.\nHerregård 100.000 kr.",
+      "effect": {
+        "type": "payByFarm",
+        "insured": false,
+        "rates": { "husmandssted": 20000, "bondegaard": 50000, "herregaard": 100000 }
+      }
+    },
+    {
+      "id": "q1_08",
+      "title": "Fåreslagtning",
+      "text": "Du slagter nogle af dine får. Du modtager per dyrebesætning: Husmandssted 15.000 kr. Bondegård 20.000 kr. Herregård 25.000 kr.",
+      "effect": {
+        "type": "gainPerLivestockByFarm",
+        "rates": { "husmandssted": 15000, "bondegaard": 20000, "herregaard": 25000 }
+      }
+    },
+    {
+      "id": "q1_09",
+      "title": "Godt vejr",
+      "text": "Tag gratis en valgfri tilsåningsbrik.",
+      "effect": { "type": "freeSingleCrop" }
+    },
+    {
+      "id": "q1_10",
+      "title": "Du køber en jagthund",
+      "text": "Betal 5.000 kr. og få et ekstra slag.",
+      "effect": { "type": "payAndExtraRoll", "amount": 5000 }
+    },
+    {
+      "id": "q1_11",
+      "title": "Indkøb af sneslynge",
+      "subTitle": "Betal",
+      "text": "Husmandssted 10.000 kr. Bondegård 25.000 kr. Herregård 50.000 kr.",
+      "effect": {
+        "type": "payByFarm",
+        "insured": false,
+        "rates": { "husmandssted": 10000, "bondegaard": 25000, "herregaard": 50000 }
+      }
+    },
+    {
+      "id": "q1_12",
+      "title": "Ekstra indkomst!",
+      "text": "Du får en forsinket betaling for efterårets roehøst. Du modtager 15.000 kr.",
+      "effect": { "type": "gainFixed", "amount": 15000 }
+    },
+    {
+      "id": "q1_13",
+      "title": "Indkøb af nye maskiner",
+      "subTitle": "Betal",
+      "text": "Husmandssted 15.000 kr. Bondegård 50.000 kr. Herregård 150.000 kr.",
+      "effect": {
+        "type": "payByFarm",
+        "insured": false,
+        "rates": { "husmandssted": 15000, "bondegaard": 50000, "herregaard": 150000 }
+      }
+    },
+    {
+      "id": "q1_14",
+      "title": "Vejreparation",
+      "text": "Din skovningsmaskine har ødelagt naboens vej. Betal 10.000 kr. til spilleren til højre.",
+      "effect": { "type": "payNeighbor", "direction": "right", "amount": 10000 }
+    },
+    {
+      "id": "q1_15",
+      "title": "Du modtager en arv",
+      "text": "Slå med terningen og få 20.000 kr. per terningeøje.",
+      "effect": { "type": "diceGain", "perPip": 20000 }
+    },
+    {
+      "id": "q1_16",
+      "title": "Ekstra fældning af skov",
+      "text": "Du fælder træer og får 10 % af dine skoves værdi.",
+      "effect": { "type": "gainForestPercent", "percent": 0.1 }
+    },
+    {
+      "id": "q1_17",
+      "title": "Salg af høns!",
+      "text": "Du modtager per dyrebesætning: Husmandssted 5.000 kr. Bondegård 10.000 kr. Herregård 20.000 kr.",
+      "effect": {
+        "type": "gainPerLivestockByFarm",
+        "rates": { "husmandssted": 5000, "bondegaard": 10000, "herregaard": 20000 }
+      }
+    },
+    {
+      "id": "q1_18",
+      "title": "Lotterigevinst!",
+      "text": "Du modtager 100.000 kr.",
+      "effect": { "type": "gainFixed", "amount": 100000 }
+    },
+    {
+      "id": "q1_19",
+      "title": "Flere af dine heste får føl",
+      "text": "Hvis du har en dyrebesætning kan du gemme dette kort til årets udgang. Så får du: Husmandssted 50.000 kr. Bondegård 150.000 kr. Herregård 300.000 kr.",
+      "effect": {
+        "type": "keepForYearEndLivestock",
+        "rates": { "husmandssted": 50000, "bondegaard": 150000, "herregaard": 300000 }
+      }
+    },
+    {
+      "id": "q1_20",
+      "title": "Grøftegravning til vandlidende mark",
+      "subTitle": "Betal",
+      "text": "Husmandssted 10.000 kr. Bondegård 40.000 kr. Herregård 120.000 kr.",
+      "effect": {
+        "type": "payByFarm",
+        "insured": false,
+        "rates": { "husmandssted": 10000, "bondegaard": 40000, "herregaard": 120000 }
+      }
+    },
+    {
+      "id": "q1_21",
+      "title": "Indkøb af dyrefoder",
+      "text": "Betal per dyrebesætning: Husmandssted 20.000 kr. Bondegård 70.000 kr. Herregård 180.000 kr.",
+      "effect": {
+        "type": "payPerLivestockByFarm",
+        "rates": { "husmandssted": 20000, "bondegaard": 70000, "herregaard": 180000 }
+      }
+    }
+  ],
+  "q2": [],
+  "q3": [],
+  "q4": []
+}

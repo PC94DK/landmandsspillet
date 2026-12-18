@@ -8,7 +8,12 @@ import { InlandMap } from './components/InlandMap';
 import { PlayerToken } from './components/PlayerToken';
 import { SidePanel } from './components/SidePanel';
 import { StartLobby } from './components/StartLobby';
+import { VictoryModal } from './components/VictoryModal';
+import { DrawnCardModal } from './components/DrawnCardModal';
+
+
 import './App.css';
+
 
 const CALENDAR_DAYS = generateCalendarTrack();
 const TOP_DAYS = CALENDAR_DAYS.filter((d) => d.quarter === 'q3').reverse();
@@ -169,6 +174,9 @@ function GameBoard({ G, ctx, moves, playerID, onBackToLobby, myCustomName }) {
 
         <InlandMap G={G} ctx={ctx} moves={moves} isMyTurn={isMyTurn} />
       </div>
+            <VictoryModal G={G} onBackToLobby={onBackToLobby} />
+      <DrawnCardModal G={G} ctx={ctx} moves={moves} isMyTurn={isMyTurn} />
+
 
       <SidePanel
         G={G}

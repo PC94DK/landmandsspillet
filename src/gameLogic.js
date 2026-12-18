@@ -1,4 +1,11 @@
 import { PROPERTIES, FORESTS, RED_DAYS, SOW_DAYS } from './boardData';
+import quarterCards from './data/quarterCards.json';
+import {
+  applyCardEffect,
+  resolveSavedCardsBeforeYearEnd,
+  applyFreeSingleCrop,
+  applyFloodResowCrop,
+} from './logic/cardEngine';
 import {
   PLAYER_CONFIG,
   QUARTER_NAMES,
@@ -51,7 +58,6 @@ function completeFieldTurn(G, ctx, events) {
     events.endTurn();
   }
 }
-
 export const Landmandsspillet = {
   name: 'landmandsspillet',
 
@@ -89,6 +95,7 @@ export const Landmandsspillet = {
         startingCrops: [],
         yearEndCropsBought: [],
         livestockCount: 0,
+        savedCards: [],
       };
     }
 
@@ -101,6 +108,12 @@ export const Landmandsspillet = {
       pendingExtraRoll: false,
       sowPointsAvailable: 0,
       activeQuarterCard: null,
+      drawnCard: null,
+      drawnCardQuarter: null,
+      drawnCardDice: null,
+      cardSubMode: null,
+      cardCropsBought: [],
+      usedCardIds: { q1: [], q2: [], q3: [], q4: [] },
       ownedProperties: {},
       ownedForests: {},
       fieldCrops: {},
@@ -470,6 +483,7 @@ export const Landmandsspillet = {
 
         if (Object.values(G.players).every((p) => p.finishedYear)) {
           G.allFinished = true;
+          resolveSavedCardsBeforeYearEnd(G);
           G.phase = 'yearEnd';
           G.yearEndStep = 'rollOrder';
           G.yearEndRolls = {};
@@ -630,17 +644,95 @@ export const Landmandsspillet = {
       if (G.log.length > 7) G.log.pop();
     },
 
-    drawQuarterCard: ({ G, ctx, events }, quarterId) => {
+    drawQuarterCard: ({ G, random }, quarterId) => {
       if (G.phase !== 'playing' || G.turnStep !== 'card') return;
       if (quarterId !== G.activeQuarterCard) return;
 
+      const allCards = quarterCards[quarterId] || [];
+      if (allCards.length === 0) return;
+
+      const used = G.usedCardIds?.[quarterId] || [];
+      let pool = allCards.filter((c) => !used.includes(c.id));
+      if (pool.length === 0) {
+        G.usedCardIds[quarterId] = [];
+        pool = allCards;
+      }
+
+      const picked = pool[random.Die(pool.length) - 1];
+      G.usedCardIds[quarterId].push(picked.id);
+      G.drawnCard = picked;
+      G.drawnCardQuarter = quarterId;
+      G.drawnCardDice = null;
+      G.cardSubMode = null;
+      G.cardCropsBought = [];
+    },
+
+    rollDrawnCardDice: ({ G, random }) => {
+      if (!G.drawnCard || G.drawnCard.effect?.type !== 'diceGain') return;
+      if (G.drawnCardDice !== null) return;
+      const dice = random.D6();
+      G.lastDice = dice;
+      G.drawnCardDice = dice;
+    },
+
+    resolveDrawnCard: ({ G, ctx, events }) => {
+      const card = G.drawnCard;
+      if (!card) return;
+
       const player = G.players[ctx.currentPlayer];
-      G.log.unshift(
-        `🃏 ${player.name} trak et kort fra ${QUARTER_NAMES[quarterId]} (kort-effekter kommer til sidst).`
-      );
-      completeFieldTurn(G, ctx, events);
+
+      if (card.effect?.type === 'diceGain') {
+        if (G.drawnCardDice === null) return;
+        const payout = G.drawnCardDice * card.effect.perPip;
+        player.money += payout;
+        G.log.unshift(
+          `🎲 ${player.name}: ${card.title} – slog ${G.drawnCardDice} og modtog ${payout.toLocaleString()} kr.!`
+        );
+        G.drawnCard = null;
+        G.drawnCardQuarter = null;
+        G.drawnCardDice = null;
+        completeFieldTurn(G, ctx, events);
+        if (G.log.length > 7) G.log.pop();
+        return;
+      }
+
+      const status = applyCardEffect(G, ctx, card);
+      if (status === 'done') {
+        G.drawnCard = null;
+        G.drawnCardQuarter = null;
+        G.drawnCardDice = null;
+        completeFieldTurn(G, ctx, events);
+      }
+      if (G.log.length > 7) G.log.pop();
+    },
+
+    pickCardCrop: ({ G, ctx, events }, cropId) => {
+      const player = G.players[ctx.currentPlayer];
+
+      if (G.cardSubMode === 'freeSingleCrop') {
+        const ok = applyFreeSingleCrop(G, player.id, cropId);
+        if (!ok) return;
+        G.log.unshift(`☀️ ${player.name} tog gratis ${cropId} på sin mark.`);
+        G.drawnCard = null;
+        G.drawnCardQuarter = null;
+        G.cardSubMode = null;
+        completeFieldTurn(G, ctx, events);
+      } else if (G.cardSubMode === 'floodResow') {
+        const cost = applyFloodResowCrop(G, player.id, cropId);
+        if (cost === false) return;
+        G.log.unshift(`🌊 ${player.name} såede ny ${cropId} for ${cost.toLocaleString()} kr.`);
+      }
 
       if (G.log.length > 7) G.log.pop();
+    },
+
+    finishCardSubMode: ({ G, ctx, events }) => {
+      if (G.cardSubMode !== 'floodResow') return;
+      G.drawnCard = null;
+      G.drawnCardQuarter = null;
+      G.cardSubMode = null;
+      G.cardCropsBought = [];
+      completeFieldTurn(G, ctx, events);
     },
     rollYearEndOrder: ({ G, ctx, random, events }) => {
       if (G.phase !== 'yearEnd' || G.yearEndStep !== 'rollOrder') return;
